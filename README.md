@@ -1,6 +1,6 @@
 # OS Veloz
 
-Extensão de navegador (Manifest V3) que preenche os horários do cadastro de OS do [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders): o dia inteiro em dois períodos, ou só a manhã ou só a tarde em uma OS separada, independentemente do cliente ou projeto escolhido.
+Extensão de navegador (Manifest V3) que preenche os horários do cadastro de OS do [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders): o dia inteiro em dois períodos, ou só a manhã ou só a tarde em uma OS separada, independentemente do cliente ou projeto escolhido. Também pode fazer a **Gestão de OS** filtrar até a data de hoje.
 
 ## Instalação e atualização
 
@@ -40,10 +40,22 @@ Se você remover um período pela lixeira, a extensão respeita a remoção: nã
 
 O acompanhamento dura na página atual até ela ser recarregada. Depois de recarregar, ative **Preencher períodos** novamente. Consulte [funcionamento e validação](docs/funcionamento.md).
 
+## Gestão de OS até hoje
+
+Por padrão, o filtro **Até** da [Gestão de OS](https://portalconsultor.dgbtecnologia.com.br/search) vem com o último dia do mês. Ligue **Gestão de OS até hoje** no popup para que ele use a data atual:
+
+1. Abra a extensão e ative a chave **Gestão de OS até hoje**. A escolha é salva na hora, em `chrome.storage.local`, e continua ligada nas próximas visitas.
+2. Abra a Gestão de OS. O campo **Até** recebe a data de hoje; o campo **De** não muda.
+3. Clique em **Pesquisar** normalmente. A extensão não pesquisa nem exporta nada.
+
+A data de hoje é aplicada quando o filtro aparece e depois de **Limpar**, que no portal volta ao fim do mês. Se você escolher outra data à mão, ela é mantida. Com a Gestão de OS já aberta, ligar a chave aplica a data na hora; desligá-la não altera o campo, e o padrão do portal volta na próxima abertura ou após **Limpar**. A opção vem desligada.
+
+Esse recurso usa um content script (`gestao.js`) que roda nas páginas do portal e só altera o filtro em `/search`. Depois de atualizar a extensão, recarregue as abas do portal já abertas.
+
 ## Testes
 
 ```bash
-node popup.test.cjs
+node --test popup.test.cjs gestao.test.cjs
 ```
 
 ## Licença

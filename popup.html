@@ -52,6 +52,17 @@
       </div>
       <p id="status" role="status" aria-live="polite"></p>
     </form>
+
+    <section class="opcao" aria-labelledby="ateHojeTitulo">
+      <label class="switch" title="Na Gestão de OS, troca o fim do mês pela data de hoje no filtro Até. A pesquisa continua sendo feita por você.">
+        <input id="ateHoje" type="checkbox" role="switch">
+        <span class="trilho" aria-hidden="true"></span>
+        <span>
+          <strong id="ateHojeTitulo">Gestão de OS até hoje</strong>
+          <small>Preenche o filtro “Até” com a data atual. Fica salvo neste navegador.</small>
+        </span>
+      </label>
+    </section>
   </main>
   <script src="popup.js"></script>
 </body>

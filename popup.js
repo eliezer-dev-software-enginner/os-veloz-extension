@@ -26,6 +26,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const preencher = document.getElementById('preencher');
   const status = document.getElementById('status');
   const resumo = document.getElementById('resumo');
+  const ateHoje = document.getElementById('ateHoje');
 
   function mensagem(texto, tipo = '') {
     status.textContent = texto;
@@ -55,6 +56,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const dados = await chrome.storage.local.get(DEFAULTS);
     jornada.value = dados.jornada;
     periodo.value = PERIODOS[dados.periodo] ? dados.periodo : DEFAULTS.periodo;
+    ateHoje.checked = (await chrome.storage.local.get({ ateHoje: false })).ateHoje === true;
     intervalo.value = dados.intervalo;
   } catch {
     mensagem('Não foi possível carregar os dados salvos.', 'error');
@@ -63,6 +65,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   jornada.addEventListener('change', atualizarHorario);
   periodo.addEventListener('change', atualizarHorario);
+
+  // A opção é salva ao alternar; o content script da Gestão de OS reage na hora.
+  ateHoje.addEventListener('change', async () => {
+    try {
+      await chrome.storage.local.set({ ateHoje: ateHoje.checked });
+      mensagem(ateHoje.checked
+        ? 'Gestão de OS: o filtro “Até” usará a data de hoje.'
+        : 'Gestão de OS: o filtro “Até” volta ao padrão do portal na próxima abertura.', 'success');
+    } catch {
+      ateHoje.checked = !ateHoje.checked;
+      mensagem('Não foi possível salvar a opção.', 'error');
+    }
+  });
 
   salvar.addEventListener('click', async () => {
     if (!form.reportValidity()) return;

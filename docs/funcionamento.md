@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.2.0
+# Preenchimento dos períodos — versão 1.3.0
 
 ## Escopo
 
@@ -13,6 +13,21 @@ Um MutationObserver acompanha a página após fechar o popup. Alterações no te
 Um ouvinte de clique em fase de captura identifica o botão da lixeira (ícone `svg` com `trash` na classe) dentro de um cartão de período. Depois desse clique, a recriação automática do segundo período é desativada, porque uma remoção feita pelo usuário não pode ser distinguida, pelo DOM, do reset causado pela troca de cliente. Na atualização seguinte, os projetos acompanhados são reassociados aos cartões restantes sem escrever horários; assim, a renumeração do período que sobrou não é tratada como troca de projeto. Até a versão 1.1.0, o período removido voltava após o intervalo e o restante podia receber os horários do período 1.
 
 Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes de instalar outro. Recarregar a página encerra o acompanhamento. Ao mudar a jornada no popup, execute Preencher períodos para aplicá-la à página.
+
+## Gestão de OS até hoje
+
+`gestao.js` é declarado em `content_scripts` para `https://portalconsultor.dgbtecnologia.com.br/*`, porque o portal é uma SPA e a Gestão de OS pode ser aberta pelo menu sem recarregar. O script lê `ateHoje` (padrão `false`) de `chrome.storage.local` e só age em `/search`, no `input[type="date"]` cujo rótulo é **Até**. O valor é a data local do navegador, escrito com o setter nativo e eventos input/change.
+
+A escrita ocorre uma vez por elemento do filtro (um `WeakSet` registra os já tratados), novamente após um clique em **Limpar** (50 ms depois, para o portal restaurar o padrão antes) e quando a opção é ligada com a página aberta (`chrome.storage.onChanged`). Datas alteradas pelo usuário depois disso são preservadas. O script não clica em **Pesquisar**: a lista do portal só carrega com esse clique.
+
+O popup salva a chave ao alternar, sem depender de **Salvar configuração**.
+
+## Validação em 02/12/2026 — versão 1.3.0
+
+- Inspeção da Gestão de OS real: filtros De (`2026-12-01`) e Até (`2026-12-31`) com rótulos irmãos; a lista só carrega após **Pesquisar**; **Limpar** restaura Até para o fim do mês. Com Até em `2026-12-02` definido por script, o estado React recebeu o valor e a pesquisa retornou só OS até essa data.
+- Seis testes do content script no simulador: desligado por padrão; ligado altera só Até, sem pesquisar; data manual preservada; reaplicação após Limpar; filtro recriado ao voltar à página; ligar com a página aberta aplica, desligar não altera; nada fora de `/search`. Os 19 testes das duas suítes passam.
+- Popup executado no Node com DOM e `chrome` simulados: a chave carrega desligada e salva `ateHoje: true` ao ser ativada.
+- Portal real, com o código de `gestao.js` injetado na página e armazenamento simulado com a opção ligada: ao abrir a Gestão de OS pelo menu, sem recarregar, Até ficou `2026-12-02` no DOM e no estado React; após **Limpar**, voltou a `2026-12-02`; uma data manual (`2026-12-15`) foi mantida; desligar a opção não alterou o campo. A página foi recarregada ao fim. A extensão instalada no navegador do usuário não foi usada nesse teste.
 
 ## Validação em 02/12/2026 — versão 1.2.0
 
