@@ -18,15 +18,21 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     const inputs = [new Input(), new Input()];
     const projeto = {textContent: 'Projeto livre', click() { throw Error('Nao selecionar projeto'); }};
     const label = {textContent: 'Projeto *', parentElement: {querySelector: () => projeto}};
-    const card = {querySelectorAll: selector => selector === 'label' ? [label] : inputs};
+    const lixeira = {querySelector: selector => selector === 'svg[class*="trash"]' ? {} : null};
+    lixeira.closest = () => lixeira;
+    const card = {querySelectorAll: selector => selector === 'label' ? [label] : inputs,
+      contains: elemento => elemento === lixeira};
     const badge = {className: 'rounded-full', textContent: String(numero), closest: () => card};
-    return {inputs, projeto, badge};
+    return {inputs, projeto, badge, lixeira};
   }
   const periodos = Array.from({length: total}, (_, i) => criarCard(i + 1));
   const adicionar = {textContent: 'Adicionar Período', click() { clicksAdicionar++; periodos.push(criarCard(2)); }};
   const salvar = {textContent: 'Salvar OS', click() { throw Error('NAO SALVAR OS'); }};
+  const cliques = new Set();
   const document = {
-    body: {}, addEventListener() {},
+    body: {},
+    addEventListener(tipo, callback) { if (tipo === 'click') cliques.add(callback); },
+    removeEventListener(tipo, callback) { if (tipo === 'click') cliques.delete(callback); },
     querySelectorAll(selector) {
       if (selector === 'div') return periodos.map(p => p.badge);
       if (selector === 'button') return [salvar, adicionar];
@@ -44,10 +50,21 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     setTimeout(callback) { return setTimeout(callback, 0); }, clearTimeout
   });
   vm.runInContext(source, context);
-  return {executar: context.preencherOrdemServico, periodos, observers,
+  const retorno = {executar: context.preencherOrdemServico, periodos, observers,
     get clicksAdicionar() {return clicksAdicionar;},
-    mutate() { observers.filter(o => o.active).forEach(o => o.callback()); }
+    mutate() { observers.filter(o => o.active).forEach(o => o.callback()); },
+    get ouvintesClique() { return cliques.size; },
+    // Simula o portal: o clique na lixeira remove o card e renumera os restantes.
+    remover(indice) {
+      const removido = tela.periodos[indice];
+      cliques.forEach(callback => callback({target: removido.lixeira}));
+      tela.periodos.splice(indice, 1);
+      tela.periodos.forEach((p, i) => { p.badge.textContent = String(i + 1); });
+      tela.mutate();
+    }
   };
+  const tela = retorno;
+  return retorno;
 }
 
 test('cria dois periodos sem selecionar cliente/projeto nem salvar OS', async () => {
@@ -93,6 +110,37 @@ test('recria segundo periodo se mudanca de cliente reinicializar os cards', asyn
   tela.mutate(); await wait();
   assert.equal(tela.periodos.length, 2);
   assert.equal(tela.periodos[1].inputs[1].value, '18:00');
+});
+
+test('nao recria periodo removido pela lixeira apos preencher', async () => {
+  const tela = criarTela();
+  await tela.executar({jornada:'9'});
+  tela.remover(1); await wait();
+  assert.equal(tela.periodos.length, 1);
+  assert.equal(tela.clicksAdicionar, 1);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+});
+
+test('nao sobrescreve o periodo restante renumerado apos remover o primeiro', async () => {
+  const tela = criarTela();
+  await tela.executar({jornada:'8'});
+  tela.remover(0); await wait();
+  assert.equal(tela.periodos.length, 1);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['13:00','17:00']);
+  tela.periodos[0].projeto.textContent = 'Outro projeto';
+  tela.periodos[0].inputs.forEach(i => {i.value = '';});
+  tela.mutate(); await wait();
+  assert.equal(tela.periodos.length, 1);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+});
+
+test('nova execucao volta a criar os dois periodos e troca o ouvinte de clique', async () => {
+  const tela = criarTela();
+  await tela.executar({jornada:'9'});
+  tela.remover(1); await wait();
+  await tela.executar({jornada:'9'});
+  assert.equal(tela.periodos.length, 2);
+  assert.equal(tela.ouvintesClique, 1);
 });
 
 test('nao age fora do portal ou sem formulario de periodos', async () => {

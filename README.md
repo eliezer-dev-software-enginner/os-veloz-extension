@@ -24,7 +24,9 @@ Cliente e projeto não são selecionados pela extensão. As configurações anti
 
 O intervalo (50 a 10000 ms, padrão 500) controla a espera entre atualizações. Após trocar um projeto, aguarde esse intervalo para os horários reaparecerem.
 
-Se a mudança de cliente recriar apenas o primeiro período, a extensão adiciona o segundo novamente. Períodos adicionais são preservados. Horários manuais não vazios são preservados quando não há troca de projeto; campos vazios são recompostos automaticamente. Uma nova execução de **Preencher períodos** aplica novamente todos os horários da jornada selecionada.
+Se a mudança de cliente recriar apenas o primeiro período, a extensão adiciona o segundo novamente. Períodos adicionais são preservados.
+
+Se você remover um período pela lixeira, a extensão respeita a remoção: não adiciona o período de volta e mantém os horários do período que restou, mesmo que o portal o renumere. Trocas de projeto continuam reaplicando os horários do período restante. Para voltar aos dois períodos, clique em **Preencher períodos** de novo. Horários manuais não vazios são preservados quando não há troca de projeto; campos vazios são recompostos automaticamente. Uma nova execução de **Preencher períodos** aplica novamente todos os horários da jornada selecionada.
 
 O acompanhamento dura na página atual até ela ser recarregada. Depois de recarregar, ative **Preencher períodos** novamente. Consulte [funcionamento e validação](docs/funcionamento.md).
 

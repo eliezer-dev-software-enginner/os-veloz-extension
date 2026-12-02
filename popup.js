@@ -149,9 +149,20 @@ async function preencherOrdemServico(configuracao) {
   window[chave]?.();
   const projetos = new Map();
   let timer;
+  // Depois que o usuario remove um periodo pela lixeira, a extensao deixa de
+  // recria-lo e nao trata a renumeracao dos cards restantes como troca de projeto.
+  let removeuPeriodo = false;
+  let rebasear = false;
 
   function preencherHorarios(forcar = false) {
-    if (getPeriodCards().length === 1) {
+    if (rebasear) {
+      rebasear = false;
+      projetos.clear();
+      for (const { numero, card } of getPeriodCards()) {
+        projetos.set(numero, { card, projeto: getTriggerByLabel('Projeto', card)?.textContent || '' });
+      }
+    }
+    if (!removeuPeriodo && getPeriodCards().length === 1) {
       [...document.querySelectorAll('button')]
         .find(botao => botao.textContent.trim() === 'Adicionar Período')?.click();
     }
@@ -178,12 +189,25 @@ async function preencherOrdemServico(configuracao) {
     }, intervalo);
   }
 
+  function registrarRemocao(evento) {
+    const botao = evento.target?.closest?.('button');
+    if (!botao?.querySelector?.('svg[class*="trash"]')) return;
+    if (!getPeriodCards().some(({ card }) => card.contains?.(botao))) return;
+    removeuPeriodo = true;
+    rebasear = true;
+  }
+
   const observer = new MutationObserver(agendar);
   observer.observe(document.body, {
     subtree: true, childList: true, characterData: true,
     attributes: true, attributeFilter: ['value']
   });
-  window[chave] = () => { observer.disconnect(); clearTimeout(timer); };
+  document.addEventListener('click', registrarRemocao, true);
+  window[chave] = () => {
+    observer.disconnect();
+    clearTimeout(timer);
+    document.removeEventListener('click', registrarRemocao, true);
+  };
   preencherHorarios(true);
   await pausa(intervalo);
   const completos = getPeriodCards().filter(item => horarios[item.numero]).length === 2 &&

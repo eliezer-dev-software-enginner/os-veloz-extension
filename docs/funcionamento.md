@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.1.0
+# Preenchimento dos períodos — versão 1.1.1
 
 ## Escopo
 
@@ -10,7 +10,15 @@ O popup persiste jornada e intervalo e injeta `preencherOrdemServico` no frame c
 
 Um MutationObserver acompanha a página após fechar o popup. Alterações no texto do projeto, substituição do cartão e resets de campos vazios provocam o preenchimento após o intervalo configurado. A escrita só ocorre quando o valor difere do esperado, evitando ciclos do próprio observer. Outros campos e períodos acima de 2 não são alterados.
 
-Uma nova execução desconecta o observer anterior antes de instalar outro. Recarregar a página encerra o acompanhamento. Ao mudar a jornada no popup, execute Preencher períodos para aplicá-la à página.
+Um ouvinte de clique em fase de captura identifica o botão da lixeira (ícone `svg` com `trash` na classe) dentro de um cartão de período. Depois desse clique, a recriação automática do segundo período é desativada, porque uma remoção feita pelo usuário não pode ser distinguida, pelo DOM, do reset causado pela troca de cliente. Na atualização seguinte, os projetos acompanhados são reassociados aos cartões restantes sem escrever horários; assim, a renumeração do período que sobrou não é tratada como troca de projeto. Até a versão 1.1.0, o período removido voltava após o intervalo e o restante podia receber os horários do período 1.
+
+Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes de instalar outro. Recarregar a página encerra o acompanhamento. Ao mudar a jornada no popup, execute Preencher períodos para aplicá-la à página.
+
+## Validação em 02/12/2026 — versão 1.1.1
+
+- Estrutura da lixeira conferida no HTML do cadastro real fornecido pelo usuário: botão com ícone `lucide-trash2` dentro do cartão do período.
+- Três testes novos no simulador: remover o período 2 não o recria; remover o período 1 preserva os horários do restante renumerado e a troca de projeto posterior ainda reaplica; uma nova execução restaura dois períodos sem duplicar o ouvinte de clique. Os três falham com o `popup.js` da versão 1.1.0 e os oito testes passam com a 1.1.1.
+- A extensão atualizada não foi executada no portal pelo agente; recarregue-a no navegador para usá-la.
 
 ## Validação em 31/10/2026
 
