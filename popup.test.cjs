@@ -5,8 +5,21 @@ const vm = require('node:vm');
 const source = readFileSync(`${__dirname}/popup.js`, 'utf8');
 const wait = () => new Promise(resolve => setTimeout(resolve, 10));
 
-function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'} = {}) {
+function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br', catalogo = null} = {}) {
   let clicksAdicionar = 0;
+  // Com catalogo, simula os combos de cliente/projeto do portal; sem ele, abri-los e erro.
+  let abertas = [];
+  const cliente = {textContent: '', click() {
+    if (!catalogo) throw Error('Nao selecionar cliente');
+    abertas = Object.keys(catalogo).map(nome => ({textContent: nome, click() {
+      abertas = [];
+      if (cliente.textContent === nome) return;
+      cliente.textContent = nome;
+      // Como no portal: trocar o cliente recria um unico periodo vazio.
+      periodos.splice(0, periodos.length, criarCard(1));
+    }}));
+  }};
+  const clienteLabel = {textContent: 'Cliente *', parentElement: {querySelector: () => cliente}};
   const observers = [];
   class Input {
     constructor() { this.tagName = 'INPUT'; this.events = []; this.saved = ''; }
@@ -16,7 +29,14 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
   }
   function criarCard(numero) {
     const inputs = [new Input(), new Input()];
-    const projeto = {textContent: 'Projeto livre', click() { throw Error('Nao selecionar projeto'); }};
+    const projeto = {textContent: catalogo ? '' : 'Projeto livre', click() {
+      if (!catalogo) throw Error('Nao selecionar projeto');
+      abertas = (catalogo[cliente.textContent] || []).map(nome => ({textContent: nome, click() {
+        abertas = [];
+        projeto.textContent = nome;
+        inputs.forEach(input => { input.value = ''; });
+      }}));
+    }};
     const label = {textContent: 'Projeto *', parentElement: {querySelector: () => projeto}};
     const lixeira = {querySelector: selector => selector === 'svg[class*="trash"]' ? {} : null};
     lixeira.closest = () => lixeira;
@@ -33,16 +53,22 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     body: {},
     addEventListener(tipo, callback) { if (tipo === 'click') cliques.add(callback); },
     removeEventListener(tipo, callback) { if (tipo === 'click') cliques.delete(callback); },
+    dispatchEvent(evento) { if (evento.key === 'Escape') abertas = []; },
     querySelectorAll(selector) {
       if (selector === 'div') return periodos.map(p => p.badge);
       if (selector === 'button') return [salvar, adicionar];
-      if (selector === 'label') throw Error('Nao selecionar cliente');
+      if (selector === 'label') {
+        if (!catalogo) throw Error('Nao selecionar cliente');
+        return [clienteLabel];
+      }
+      if (selector === '[role="option"]') return abertas;
       return [];
     }
   };
   const context = vm.createContext({document, window: {}, location: {hostname, pathname: '/work-orders'},
     HTMLInputElement: Input, HTMLTextAreaElement: Input,
     Event: class {constructor(type) {this.type = type;}},
+    KeyboardEvent: class {constructor(type, init) {this.type = type; Object.assign(this, init);}},
     MutationObserver: class {
       constructor(callback) { this.callback = callback; this.active = true; observers.push(this); }
       observe() {} disconnect() { this.active = false; }
@@ -54,7 +80,11 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     // Mesmo formato que o popup injeta na pagina.
     preencher: configuracao => context.preencherOrdemServico(
       {...configuracao, horarios: context.horariosDaJornada(configuracao)}),
-    horariosDaJornada: context.horariosDaJornada, periodos, observers,
+    horariosDaJornada: context.horariosDaJornada,
+    cliente,
+    get abertas() { return abertas; },
+    lerProjetos: context.lerProjetosDoPortal,
+    contexto: context, periodos, observers,
     get clicksAdicionar() {return clicksAdicionar;},
     mutate() { observers.filter(o => o.active).forEach(o => o.callback()); },
     get ouvintesClique() { return cliques.size; },
@@ -195,6 +225,96 @@ test('troca de dia inteiro para meio periodo nao recria o segundo periodo', asyn
   tela.mutate(); await wait();
   assert.equal(tela.periodos.length, 1);
   assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['13:00','18:00']);
+});
+
+const CATALOGO = {
+  'DGB INTERNO': ['DEMANDAS INTERNAS', 'HORAS EXTRAS'],
+  'HUGHES TELECOMUNICACOES DO BRASIL LTDA': ['FLU004 - IPASS', 'PORTAL FATURAMENTO -IPASS']
+};
+
+test('escolhe cliente e projeto antes de preencher so a manha', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  const resultado = await tela.preencher({jornada:'9', periodo:'manha',
+    selecao: {cliente: 'DGB INTERNO', projeto: 'HORAS EXTRAS'}});
+  assert.equal(resultado.ok, true, resultado.mensagem);
+  assert.match(resultado.mensagem, /DGB INTERNO \/ HORAS EXTRAS/);
+  assert.equal(tela.cliente.textContent, 'DGB INTERNO');
+  assert.equal(tela.periodos.length, 1);
+  assert.equal(tela.periodos[0].projeto.textContent, 'HORAS EXTRAS');
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+});
+
+test('troca de cliente na tarde recria o periodo e escolhe o novo projeto', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  await tela.preencher({jornada:'9', periodo:'manha', selecao: {cliente: 'DGB INTERNO', projeto: 'DEMANDAS INTERNAS'}});
+  const resultado = await tela.preencher({jornada:'8', periodo:'tarde',
+    selecao: {cliente: 'HUGHES TELECOMUNICACOES DO BRASIL LTDA', projeto: 'PORTAL FATURAMENTO -IPASS'}});
+  assert.equal(resultado.ok, true, resultado.mensagem);
+  assert.equal(tela.periodos.length, 1);
+  assert.equal(tela.periodos[0].projeto.textContent, 'PORTAL FATURAMENTO -IPASS');
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['13:00','17:00']);
+});
+
+test('dia inteiro usa o mesmo projeto nos dois periodos', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  const resultado = await tela.preencher({jornada:'9', periodo:'dia',
+    selecao: {cliente: 'HUGHES TELECOMUNICACOES DO BRASIL LTDA', projeto: 'FLU004 - IPASS'}});
+  assert.equal(resultado.ok, true, resultado.mensagem);
+  assert.deepEqual(tela.periodos.map(p => p.projeto.textContent), ['FLU004 - IPASS', 'FLU004 - IPASS']);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00'],['13:00','18:00']]);
+});
+
+test('projeto indisponivel para o cliente interrompe sem preencher e fecha a lista', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  const resultado = await tela.preencher({jornada:'9', periodo:'manha', intervalo: 50,
+    selecao: {cliente: 'DGB INTERNO', projeto: 'PROJETO REMOVIDO'}});
+  assert.equal(resultado.ok, false);
+  assert.match(resultado.mensagem, /não está disponível para DGB INTERNO/);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['','']);
+  assert.equal(tela.abertas.length, 0);
+});
+
+test('erro na escolha encerra o acompanhamento da execucao anterior', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  await tela.preencher({jornada:'9', periodo:'dia', intervalo: 50,
+    selecao: {cliente: 'HUGHES TELECOMUNICACOES DO BRASIL LTDA', projeto: 'FLU004 - IPASS'}});
+  const resultado = await tela.preencher({jornada:'9', periodo:'manha', intervalo: 50,
+    selecao: {cliente: 'DGB INTERNO', projeto: 'PROJETO REMOVIDO'}});
+  assert.equal(resultado.ok, false);
+  assert.equal(tela.observers.filter(o => o.active).length, 0);
+  tela.mutate(); await wait();
+  assert.equal(tela.periodos.length, 1);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['','']);
+});
+
+test('le projetos alocados ao analista com nomes de cliente, so por GET', async () => {
+  const tela = criarTela();
+  const chamadas = [];
+  const respostas = {
+    '/api/auth/user': {analyst: {id: 29}},
+    '/api/analysts/29/projects': [{projectId: 46}, {projectId: 95}, {projectId: 36}, {projectId: 999}],
+    '/api/projects': [
+      {project: {id: 36, name: 'DEMANDAS INTERNAS', clientId: 8, isActive: true}},
+      {project: {id: 46, name: 'HORAS EXTRAS', clientId: 8, isActive: true}},
+      {project: {id: 95, name: 'PORTAL FATURAMENTO -IPASS', clientId: 1, isActive: true}},
+      {project: {id: 70, name: 'OUTRO ANALISTA', clientId: 1, isActive: true}}
+    ],
+    '/api/clients': [{id: 8, name: 'DGB INTERNO'}, {id: 1, name: 'HUGHES TELECOMUNICACOES DO BRASIL LTDA'}]
+  };
+  tela.contexto.fetch = async (url, opcoes = {}) => {
+    chamadas.push([url, opcoes.method || 'GET']);
+    return {ok: true, status: 200, json: async () => respostas[url]};
+  };
+  const resultado = await tela.lerProjetos();
+  assert.equal(resultado.ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(resultado.projetos)), [
+    {id: 36, nome: 'DEMANDAS INTERNAS', clienteId: 8, cliente: 'DGB INTERNO'},
+    {id: 46, nome: 'HORAS EXTRAS', clienteId: 8, cliente: 'DGB INTERNO'},
+    {id: 95, nome: 'PORTAL FATURAMENTO -IPASS', clienteId: 1, cliente: 'HUGHES TELECOMUNICACOES DO BRASIL LTDA'}
+  ]);
+  assert.ok(chamadas.every(([, metodo]) => metodo === 'GET'));
+  tela.contexto.fetch = async () => ({ok: false, status: 401, json: async () => ({})});
+  assert.match((await tela.lerProjetos()).mensagem, /Faça login/);
 });
 
 test('nao age fora do portal ou sem formulario de periodos', async () => {

@@ -17,6 +17,18 @@ function horariosDaJornada(configuracao) {
   return Object.fromEntries(partes.map((parte, indice) => [indice + 1, faixas[parte]]));
 }
 
+const PORTAL = 'https://portalconsultor.dgbtecnologia.com.br/';
+
+// Agrupa a lista salva por cliente, na ordem em que foi carregada.
+function agruparProjetos(projetos) {
+  const grupos = new Map();
+  for (const projeto of projetos) {
+    if (!grupos.has(projeto.cliente)) grupos.set(projeto.cliente, []);
+    grupos.get(projeto.cliente).push(projeto);
+  }
+  return grupos;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   const form = document.getElementById('configuracao');
   const jornada = document.getElementById('jornada');
@@ -27,6 +39,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const status = document.getElementById('status');
   const resumo = document.getElementById('resumo');
   const ateHoje = document.getElementById('ateHoje');
+  const projeto = document.getElementById('projeto');
+  const atualizarProjetos = document.getElementById('atualizarProjetos');
+  const infoProjetos = document.getElementById('infoProjetos');
+  let projetos = [];
+  let projetoPorPeriodo = {};
 
   function mensagem(texto, tipo = '') {
     status.textContent = texto;
@@ -52,7 +69,72 @@ document.addEventListener('DOMContentLoaded', async () => {
     }));
   }
 
+  function mostrarProjetos(lista, atualizadoEm) {
+    projetos = lista;
+    const vazio = document.createElement('option');
+    vazio.value = '';
+    vazio.textContent = lista.length ? 'Nenhum (escolher no portal)' : 'Carregue os projetos do portal';
+    const grupos = [...agruparProjetos(lista)].map(([cliente, itens]) => {
+      const grupo = document.createElement('optgroup');
+      grupo.label = cliente;
+      grupo.append(...itens.map(item => {
+        const opcao = document.createElement('option');
+        opcao.value = String(item.id);
+        opcao.textContent = item.nome;
+        return opcao;
+      }));
+      return grupo;
+    });
+    projeto.replaceChildren(vazio, ...grupos);
+    infoProjetos.textContent = lista.length
+      ? `${lista.length} projeto(s) carregado(s)${atualizadoEm ? ` em ${new Date(atualizadoEm).toLocaleString('pt-BR')}` : ''}.`
+      : 'Abra o portal logado e clique em ↻ para carregar seus projetos.';
+    selecionarProjetoDoPeriodo();
+  }
+
+  function selecionarProjetoDoPeriodo() {
+    const id = String(projetoPorPeriodo[periodo.value] || '');
+    projeto.value = projetos.some(item => String(item.id) === id) ? id : '';
+  }
+
+  function projetoEscolhido() {
+    return projetos.find(item => String(item.id) === projeto.value) || null;
+  }
+
+  async function abaDoPortal() {
+    const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!aba?.id) throw new Error('Aba ativa indisponível.');
+    return aba;
+  }
+
+  async function carregarProjetos(silencioso = false) {
+    atualizarProjetos.disabled = true;
+    try {
+      const aba = await abaDoPortal();
+      if (!String(aba.url || '').startsWith(PORTAL)) {
+        if (!silencioso) mensagem('Abra o Portal Consultor logado nesta aba para carregar os projetos.', 'error');
+        return;
+      }
+      const [execucao] = await chrome.scripting.executeScript({
+        target: { tabId: aba.id }, world: 'MAIN', func: lerProjetosDoPortal
+      });
+      const resultado = execucao?.result;
+      if (!resultado?.ok) throw new Error(resultado?.mensagem || 'Não foi possível ler os projetos.');
+      const atualizadoEm = Date.now();
+      await chrome.storage.local.set({ projetos: resultado.projetos, projetosAtualizadosEm: atualizadoEm });
+      mostrarProjetos(resultado.projetos, atualizadoEm);
+      mensagem(`${resultado.projetos.length} projeto(s) carregado(s) do portal.`, 'success');
+    } catch (erro) {
+      if (!silencioso) mensagem(erro.message || 'Não foi possível carregar os projetos.', 'error');
+    } finally {
+      atualizarProjetos.disabled = false;
+    }
+  }
+
   try {
+    const salvos = await chrome.storage.local.get({ projetos: [], projetosAtualizadosEm: 0, projetoPorPeriodo: {} });
+    projetoPorPeriodo = salvos.projetoPorPeriodo || {};
+    mostrarProjetos(Array.isArray(salvos.projetos) ? salvos.projetos : [], salvos.projetosAtualizadosEm);
     const dados = await chrome.storage.local.get(DEFAULTS);
     jornada.value = dados.jornada;
     periodo.value = PERIODOS[dados.periodo] ? dados.periodo : DEFAULTS.periodo;
@@ -61,10 +143,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch {
     mensagem('Não foi possível carregar os dados salvos.', 'error');
   }
+  selecionarProjetoDoPeriodo();
   atualizarHorario();
+  if (!projetos.length) carregarProjetos(true);
 
   jornada.addEventListener('change', atualizarHorario);
-  periodo.addEventListener('change', atualizarHorario);
+  periodo.addEventListener('change', () => {
+    atualizarHorario();
+    selecionarProjetoDoPeriodo();
+  });
+  atualizarProjetos.addEventListener('click', () => carregarProjetos());
+  // Cada turno lembra o ultimo projeto escolhido para ele.
+  projeto.addEventListener('change', async () => {
+    projetoPorPeriodo = { ...projetoPorPeriodo, [periodo.value]: projeto.value };
+    try {
+      await chrome.storage.local.set({ projetoPorPeriodo });
+    } catch {
+      mensagem('Não foi possível salvar o projeto escolhido.', 'error');
+    }
+  });
 
   // A opção é salva ao alternar; o content script da Gestão de OS reage na hora.
   ateHoje.addEventListener('change', async () => {
@@ -98,14 +195,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     mensagem('Preenchendo os períodos…');
     try {
       await chrome.storage.local.set(configuracao);
-      const [aba] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!aba?.id) throw new Error('Aba ativa indisponível.');
+      const aba = await abaDoPortal();
+      const escolhido = projetoEscolhido();
+      const selecao = escolhido ? { cliente: escolhido.cliente, projeto: escolhido.nome } : null;
 
       const execucoes = await chrome.scripting.executeScript({
         target: { tabId: aba.id, allFrames: true },
         world: 'MAIN',
         func: preencherOrdemServico,
-        args: [{ ...configuracao, horarios: horariosDaJornada(configuracao) }]
+        args: [{ ...configuracao, horarios: horariosDaJornada(configuracao), selecao }]
       });
       const execucao = execucoes.find(item => item.result?.ok) ||
         execucoes.find(item => item.result?.encontrouTela);
@@ -119,6 +217,35 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 });
+
+// Executada na aba do portal: le, com a sessao do usuario, os projetos alocados
+// ao analista logado. Usa apenas GET nas mesmas APIs que o cadastro consulta.
+async function lerProjetosDoPortal() {
+  async function obter(caminho) {
+    const resposta = await fetch(caminho, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+    if (resposta.status === 401 || resposta.status === 403) throw new Error('Faça login no portal e tente de novo.');
+    if (!resposta.ok) throw new Error(`O portal respondeu ${resposta.status} em ${caminho}.`);
+    return resposta.json();
+  }
+  try {
+    const usuario = await obter('/api/auth/user');
+    const analista = usuario?.analyst?.id;
+    if (!analista) return { ok: false, mensagem: 'Analista logado não identificado no portal.' };
+    const [alocacoes, todos, clientes] = await Promise.all([
+      obter(`/api/analysts/${analista}/projects`), obter('/api/projects'), obter('/api/clients')
+    ]);
+    const projetosPorId = new Map(todos.map(item => [item.project?.id, item.project]));
+    const clientesPorId = new Map(clientes.map(item => [item.id, item.name]));
+    const projetos = alocacoes
+      .map(alocacao => projetosPorId.get(alocacao.projectId))
+      .filter(item => item && item.isActive !== false && clientesPorId.has(item.clientId))
+      .map(item => ({ id: item.id, nome: item.name, clienteId: item.clientId, cliente: clientesPorId.get(item.clientId) }))
+      .sort((a, b) => a.cliente.localeCompare(b.cliente, 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { ok: true, projetos };
+  } catch (erro) {
+    return { ok: false, mensagem: erro.message || 'Não foi possível ler os projetos do portal.' };
+  }
+}
 
 async function preencherOrdemServico(configuracao) {
   const pausa = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -165,6 +292,39 @@ async function preencherOrdemServico(configuracao) {
     return { ok: false, encontrouTela: false, mensagem: 'Tela de períodos não encontrada nesta página.' };
   }
 
+  // Encerra o acompanhamento de uma execucao anterior antes de mexer no formulario;
+  // senao ele recriaria periodos durante a escolha de cliente ou apos um erro.
+  const chave = '__osVelozPeriodos';
+  window[chave]?.();
+
+  // Abre um combo do portal e clica na opcao com o texto exato.
+  async function escolher(botao, texto) {
+    botao.click();
+    const opcao = await aguardar(() => [...document.querySelectorAll('[role="option"]')]
+      .find(item => item.textContent.trim() === texto) || null, Math.max(2000, intervalo * 4));
+    if (!opcao) {
+      (document.activeElement || document).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      return false;
+    }
+    opcao.click();
+    await aguardar(() => botao.textContent.trim() === texto || null, 2000);
+    return true;
+  }
+
+  const selecao = configuracao.selecao;
+  if (selecao) {
+    const cliente = getTriggerByLabel('Cliente');
+    if (!cliente) return { ok: false, encontrouTela: true, mensagem: 'Campo Cliente não encontrado.' };
+    if (cliente.textContent.trim() !== selecao.cliente) {
+      if (!await escolher(cliente, selecao.cliente)) {
+        return { ok: false, encontrouTela: true, mensagem: `Cliente "${selecao.cliente}" não está disponível neste cadastro.` };
+      }
+      // A troca de cliente recria os periodos; espera o portal terminar.
+      await pausa(Math.min(intervalo, 500));
+      await aguardar(() => getPeriodCards().length ? true : null);
+    }
+  }
+
   // Os horarios chegam calculados pelo popup; os padroes cobrem chamadas antigas.
   const horarios = configuracao.horarios ||
     { 1: ['08:00', '12:00'], 2: ['13:00', configuracao.jornada === '8' ? '17:00' : '18:00'] };
@@ -188,8 +348,18 @@ async function preencherOrdemServico(configuracao) {
     return { ok: false, encontrouTela: true, mensagem: 'O segundo período não carregou a tempo.' };
   }
 
-  const chave = '__osVelozPeriodos';
-  window[chave]?.();
+  if (selecao) {
+    for (const numero of Object.keys(horarios).map(Number)) {
+      // Reconsulta o cartao: a escolha anterior pode ter renderizado a lista de novo.
+      const botao = getTriggerByLabel('Projeto', getPeriodCards().find(item => item.numero === numero)?.card);
+      if (!botao) return { ok: false, encontrouTela: true, mensagem: `Campo Projeto do período ${numero} não encontrado.` };
+      if (botao.textContent.trim() !== selecao.projeto && !await escolher(botao, selecao.projeto)) {
+        return { ok: false, encontrouTela: true,
+          mensagem: `Projeto "${selecao.projeto}" não está disponível para ${selecao.cliente}. Atualize os projetos.` };
+      }
+    }
+  }
+
   const projetos = new Map();
   let timer;
   // Depois que o usuario remove um periodo pela lixeira, a extensao deixa de
@@ -258,6 +428,7 @@ async function preencherOrdemServico(configuracao) {
     preenchidos.every(({ numero, card }) =>
       card.querySelectorAll('input[type="time"]').length === 2 &&
       [...card.querySelectorAll('input[type="time"]')].every((input, indice) => input.value === horarios[numero][indice]));
+  const escolha = selecao ? ` ${selecao.cliente} / ${selecao.projeto}.` : '';
   const descricao = quantidade === 1
     ? `Período 1 preenchido (${horarios[1].join('–')})`
     : 'Dois períodos preenchidos';
@@ -266,6 +437,6 @@ async function preencherOrdemServico(configuracao) {
     ? ` Há ${extras} período(s) a mais na tela; remova-os se não quiser salvá-los.`
     : '';
   return { ok: completos, encontrouTela: true, mensagem: completos
-    ? `${descricao}. Os horários serão reaplicados ao trocar o projeto.${aviso} Nenhuma OS foi salva.`
+    ? `${descricao}.${escolha} Os horários serão reaplicados ao trocar o projeto.${aviso} Nenhuma OS foi salva.`
     : `Confira os horários do formulário.${aviso} Nenhuma OS foi salva.` };
 }

@@ -40,6 +40,15 @@
         <option value="tarde">Só a tarde (1 período)</option>
       </select>
 
+      <label for="projeto">Projetos</label>
+      <div class="projeto-linha">
+        <select id="projeto" name="projeto" title="Projetos de todos os seus clientes. O cliente do projeto é escolhido no portal automaticamente. Fica salvo para cada turno.">
+          <option value="">Nenhum (escolher no portal)</option>
+        </select>
+        <button id="atualizarProjetos" type="button" class="secondary icone" title="Carregar seus projetos do portal aberto nesta aba" aria-label="Carregar projetos do portal">↻</button>
+      </div>
+      <small id="infoProjetos" class="dica"></small>
+
       <div class="schedule" id="resumo" aria-label="Horários que serão preenchidos">
         <span>08:00 — 12:00</span>
         <i aria-hidden="true"></i>

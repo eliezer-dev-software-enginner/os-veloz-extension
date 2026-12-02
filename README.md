@@ -14,23 +14,32 @@ Não há build nem dependências de pacote.
 
 O botão **Abrir site da OS ↗** abre o cadastro do Portal Consultor em uma nova aba, sem preencher ou salvar a OS.
 
-1. Abra o cadastro da OS no portal e escolha o cliente desejado.
+1. Abra o cadastro da OS no portal.
 2. Abra a extensão e escolha a jornada: **9 horas** (`08:00–12:00` e `13:00–18:00`) ou **8 horas** (`08:00–12:00` e `13:00–17:00`).
-3. Em **O que lançar nesta OS**, escolha **Dia inteiro**, **Só a manhã** ou **Só a tarde**. O resumo abaixo mostra os horários que serão usados.
-4. Clique em **Preencher períodos**. No dia inteiro, o segundo período é adicionado se necessário e os períodos 1 e 2 são preenchidos. Em meio período, só o período 1 é preenchido e nenhum outro é adicionado.
-5. Escolha ou troque o projeto de cada período normalmente. A extensão reaplica os horários após o reset do portal. Não é necessário manter o popup aberto.
+3. Em **O que lançar nesta OS**, escolha **Dia inteiro**, **Só a manhã** ou **Só a tarde**. Em **Projetos**, escolha o projeto, ou deixe **Nenhum** para escolher cliente e projeto no portal. O resumo abaixo mostra os horários que serão usados.
+4. Clique em **Preencher períodos**. Com um projeto escolhido, a extensão seleciona primeiro o cliente dele e depois o projeto em cada período preenchido. No dia inteiro, o segundo período é adicionado se necessário e os períodos 1 e 2 são preenchidos. Em meio período, só o período 1 é preenchido e nenhum outro é adicionado.
+5. Se precisar, troque o projeto de um período no portal. A extensão reaplica os horários após o reset do portal. Não é necessário manter o popup aberto.
 6. Preencha tarefas e descrições e confira os dados. A extensão não salva OS; concluir o cadastro é uma ação manual no portal.
 
 ### Manhã e tarde com clientes ou projetos diferentes
 
 Cada OS do portal tem um único cliente. Para usar clientes ou projetos diferentes no mesmo dia, lance uma OS por turno:
 
-1. De manhã, escolha o cliente no portal, selecione **Só a manhã** na extensão e clique em **Preencher períodos**. Escolha o projeto, descreva a atividade e salve a OS no portal.
-2. À tarde, abra o cadastro de novo, escolha o outro cliente, selecione **Só a tarde** e clique em **Preencher períodos**. Escolha o projeto, descreva a atividade e salve.
+1. De manhã, abra o cadastro, selecione **Só a manhã** e o projeto na extensão e clique em **Preencher períodos**. Descreva a atividade e salve a OS no portal.
+2. À tarde, abra o cadastro de novo, selecione **Só a tarde** e o outro projeto, que pode ser de outro cliente, e clique em **Preencher períodos**. Descreva a atividade e salve.
 
 A escolha fica guardada; confira-a no popup antes de preencher. Se houver períodos além do primeiro na tela, a extensão não os altera e avisa no popup, para que você os remova antes de salvar.
 
-Cliente e projeto não são selecionados pela extensão. As configurações antigas desses campos são ignoradas. **Salvar configuração** guarda apenas jornada, turno e intervalo em `chrome.storage.local`, sem alterar o portal. **Preencher períodos** também guarda essas preferências.
+### Lista de projetos
+
+A lista **Projetos** reúne, em um único seletor, os projetos de todos os seus clientes, agrupados pelo nome do cliente. São os mesmos projetos que o formulário de OS oferece para você: a extensão lê, com a sua sessão no portal, os projetos alocados ao analista logado (`GET` em `/api/auth/user`, `/api/analysts/{id}/projects`, `/api/projects` e `/api/clients`). Nada é gravado no portal.
+
+- A lista é carregada sozinha na primeira vez que o popup é aberto com o portal logado na aba ativa. Para atualizá-la depois (novo projeto ou alocação), clique em **↻** ao lado dela com o portal aberto. A lista fica salva no navegador.
+- Cada turno lembra o último projeto escolhido: por exemplo, um projeto para **Só a manhã** e outro para **Só a tarde**.
+- No dia inteiro, o mesmo projeto é usado nos dois períodos. Para projetos diferentes no mesmo dia, lance a manhã e a tarde em OS separadas.
+- Se o projeto não aparecer no formulário (alocação removida, por exemplo), a extensão para sem preencher os horários e pede para atualizar a lista.
+
+**Salvar configuração** guarda apenas jornada, turno e intervalo em `chrome.storage.local`, sem alterar o portal. **Preencher períodos** também guarda essas preferências.
 
 O intervalo (50 a 10000 ms, padrão 500) controla a espera entre atualizações. Após trocar um projeto, aguarde esse intervalo para os horários reaparecerem.
 

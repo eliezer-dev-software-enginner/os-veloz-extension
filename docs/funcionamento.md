@@ -1,8 +1,14 @@
-# Preenchimento dos períodos — versão 1.3.0
+# Preenchimento dos períodos — versão 1.4.0
 
 ## Escopo
 
-A extensão atua somente no caminho `/work-orders` de `portalconsultor.dgbtecnologia.com.br`. Não depende dos nomes de clientes e projetos, não abre suas listas e não escolhe opções. O único botão do portal acionado pelo código é **Adicionar Período**. Não há chamada a API nem clique em Salvar OS.
+O preenchimento atua somente no caminho `/work-orders` de `portalconsultor.dgbtecnologia.com.br`. Sem projeto escolhido no popup, não abre as listas de cliente e projeto, e o único botão acionado é **Adicionar Período**. Com um projeto escolhido, também abre os combos **Cliente** e **Projeto** e clica nas opções de texto exato. As únicas chamadas de API são as leituras `GET` da lista de projetos. Não há clique em Salvar OS.
+
+## Lista e escolha de projetos
+
+`lerProjetosDoPortal` roda na aba do portal (`world: 'MAIN'`, com os cookies da sessão) e junta as alocações de `/api/analysts/{analyst.id}/projects` aos nomes de `/api/projects` e `/api/clients`, descartando projetos inativos. Em 02/12/2026, o resultado coincidiu com as opções do formulário para cada cliente (6 projetos em 2 clientes). O popup salva a lista em `projetos`/`projetosAtualizadosEm` e a escolha de cada turno em `projetoPorPeriodo`, e mostra uma única lista agrupada por cliente (`optgroup`).
+
+Ao preencher com um projeto, `preencherOrdemServico` recebe `selecao: {cliente, projeto}` (nomes). Primeiro encerra o acompanhamento anterior; depois escolhe o cliente se ele for diferente do atual (a troca recria os períodos no portal), garante a quantidade de períodos do turno e escolhe o projeto em cada um deles. Os combos são componentes Radix: `click()` no gatilho abre a lista e `click()` na opção (`[role="option"]`) atualiza o estado do formulário. Se a opção não aparecer, a lista é fechada com Escape e o preenchimento para com mensagem, sem alterar horários. Os horários são aplicados por último, porque o portal os apaga ao trocar o projeto.
 
 ## Fluxo
 
@@ -21,6 +27,12 @@ Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes
 A escrita ocorre uma vez por elemento do filtro (um `WeakSet` registra os já tratados), novamente após um clique em **Limpar** (50 ms depois, para o portal restaurar o padrão antes) e quando a opção é ligada com a página aberta (`chrome.storage.onChanged`). Datas alteradas pelo usuário depois disso são preservadas. O script não clica em **Pesquisar**: a lista do portal só carrega com esse clique.
 
 O popup salva a chave ao alternar, sem depender de **Salvar configuração**.
+
+## Validação em 02/12/2026 — versão 1.4.0
+
+- Sete testes novos no simulador, com combos de cliente e projeto em que trocar o cliente recria um período vazio: manhã com cliente e projeto; tarde trocando de cliente; dia inteiro com o mesmo projeto nos dois períodos; projeto indisponível interrompe sem horários e fecha a lista; leitura dos projetos alocados apenas por GET, com mensagem de login em 401; e erro de escolha encerrando o acompanhamento anterior (falha com a ordem antiga). Os 25 testes das duas suítes passam.
+- Popup executado no Node com APIs simuladas: carrega a lista sozinho sem cache, agrupa por cliente, lembra um projeto por turno e envia `selecao` apenas quando há projeto escolhido.
+- Portal real, com as funções desta versão injetadas e um bloqueio de `submit` ativo (nenhuma tentativa registrada): a lista lida coincidiu com as opções do formulário; manhã com DGB INTERNO / HORAS EXTRAS, tarde com HUGHES / IPASS - ONG e dia inteiro com HUGHES / FLU004 - IPASS selecionaram cliente, projeto (também nos `select` ocultos do formulário) e horários corretos. Um projeto inexistente parou com mensagem e lista fechada. Esse caso revelou que o acompanhamento anterior continuava ativo e recriava o segundo período; após mover o encerramento para o início, o portal ficou com um período vazio. A página foi recarregada ao fim e nenhuma OS foi salva.
 
 ## Validação em 02/12/2026 — versão 1.3.0
 
