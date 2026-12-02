@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.1.1
+# Preenchimento dos períodos — versão 1.2.0
 
 ## Escopo
 
@@ -6,13 +6,19 @@ A extensão atua somente no caminho `/work-orders` de `portalconsultor.dgbtecnol
 
 ## Fluxo
 
-O popup persiste jornada e intervalo e injeta `preencherOrdemServico` no frame com o formulário. O script identifica os cartões numerados 1 e 2, cria o segundo se necessário e preenche os inputs de horário com o setter nativo e eventos input/change, compatíveis com os campos controlados pelo portal.
+O popup persiste jornada, turno (`periodo`: `dia`, `manha` ou `tarde`) e intervalo, calcula os horários com `horariosDaJornada` e injeta `preencherOrdemServico` no frame com o formulário, passando esses horários em `configuracao.horarios`. No dia inteiro, o script identifica os cartões numerados 1 e 2 e cria o segundo se necessário; em meio período, usa só o cartão 1 com `08:00–12:00` ou `13:00–fim da jornada` e nunca aciona **Adicionar Período**. Em seguida, ele e preenche os inputs de horário com o setter nativo e eventos input/change, compatíveis com os campos controlados pelo portal.
 
-Um MutationObserver acompanha a página após fechar o popup. Alterações no texto do projeto, substituição do cartão e resets de campos vazios provocam o preenchimento após o intervalo configurado. A escrita só ocorre quando o valor difere do esperado, evitando ciclos do próprio observer. Outros campos e períodos acima de 2 não são alterados.
+Um MutationObserver acompanha a página após fechar o popup. Alterações no texto do projeto, substituição do cartão e resets de campos vazios provocam o preenchimento após o intervalo configurado. A escrita só ocorre quando o valor difere do esperado, evitando ciclos do próprio observer. Outros campos e períodos além dos do turno não são alterados; em meio período, o popup avisa quantos períodos excedentes existem. Sem `configuracao.horarios`, o script usa o dia inteiro, como nas versões anteriores.
 
 Um ouvinte de clique em fase de captura identifica o botão da lixeira (ícone `svg` com `trash` na classe) dentro de um cartão de período. Depois desse clique, a recriação automática do segundo período é desativada, porque uma remoção feita pelo usuário não pode ser distinguida, pelo DOM, do reset causado pela troca de cliente. Na atualização seguinte, os projetos acompanhados são reassociados aos cartões restantes sem escrever horários; assim, a renumeração do período que sobrou não é tratada como troca de projeto. Até a versão 1.1.0, o período removido voltava após o intervalo e o restante podia receber os horários do período 1.
 
 Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes de instalar outro. Recarregar a página encerra o acompanhamento. Ao mudar a jornada no popup, execute Preencher períodos para aplicá-la à página.
+
+## Validação em 02/12/2026 — versão 1.2.0
+
+- Cinco testes novos no simulador: cálculo dos horários por turno e jornada; manhã sem adicionar o segundo período; tarde reaplicada após troca de projeto; aviso sobre períodos extras sem alterá-los; mudança de dia inteiro para meio período sem recriar o segundo período. Os 13 testes passam, e o simulador lança erro se o script clicar em Salvar OS ou selecionar cliente/projeto.
+- Popup executado no Node com DOM e APIs `chrome` simulados: carrega o turno salvo, atualiza o resumo de horários e injeta apenas os horários do turno escolhido.
+- Não houve teste no portal real: o navegador do agente estava sem sessão e credenciais não são digitadas pelo agente. Nenhuma OS foi salva.
 
 ## Validação em 02/12/2026 — versão 1.1.1
 

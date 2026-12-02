@@ -33,10 +33,17 @@
         </div>
       </div>
 
-      <div class="schedule" aria-label="Horários que serão preenchidos">
+      <label for="periodo">O que lançar nesta OS</label>
+      <select id="periodo" name="periodo" title="Para usar clientes ou projetos diferentes, salve uma OS da manhã e outra da tarde.">
+        <option value="dia">Dia inteiro (2 períodos)</option>
+        <option value="manha">Só a manhã (1 período)</option>
+        <option value="tarde">Só a tarde (1 período)</option>
+      </select>
+
+      <div class="schedule" id="resumo" aria-label="Horários que serão preenchidos">
         <span>08:00 — 12:00</span>
         <i aria-hidden="true"></i>
-        <span id="periodoTarde">13:00 — 18:00</span>
+        <span>13:00 — 18:00</span>
       </div>
 
       <div class="actions">

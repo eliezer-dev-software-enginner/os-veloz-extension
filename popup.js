@@ -1,16 +1,31 @@
 const DEFAULTS = {
   jornada: '9',
+  periodo: 'dia',
   intervalo: 500
 };
+
+const PERIODOS = {
+  dia: { rotulo: 'dia inteiro', partes: ['manha', 'tarde'] },
+  manha: { rotulo: 'manhã', partes: ['manha'] },
+  tarde: { rotulo: 'tarde', partes: ['tarde'] }
+};
+
+function horariosDaJornada(configuracao) {
+  const fim = configuracao.jornada === '8' ? '17:00' : '18:00';
+  const faixas = { manha: ['08:00', '12:00'], tarde: ['13:00', fim] };
+  const partes = (PERIODOS[configuracao.periodo] || PERIODOS.dia).partes;
+  return Object.fromEntries(partes.map((parte, indice) => [indice + 1, faixas[parte]]));
+}
 
 document.addEventListener('DOMContentLoaded', async () => {
   const form = document.getElementById('configuracao');
   const jornada = document.getElementById('jornada');
+  const periodo = document.getElementById('periodo');
   const intervalo = document.getElementById('intervalo');
   const salvar = document.getElementById('salvar');
   const preencher = document.getElementById('preencher');
   const status = document.getElementById('status');
-  const periodoTarde = document.getElementById('periodoTarde');
+  const resumo = document.getElementById('resumo');
 
   function mensagem(texto, tipo = '') {
     status.textContent = texto;
@@ -20,17 +35,26 @@ document.addEventListener('DOMContentLoaded', async () => {
   function lerFormulario() {
     return {
       jornada: jornada.value,
+      periodo: periodo.value,
       intervalo: Number(intervalo.value)
     };
   }
 
   function atualizarHorario() {
-    periodoTarde.textContent = jornada.value === '8' ? '13:00 — 17:00' : '13:00 — 18:00';
+    resumo.replaceChildren(...Object.values(horariosDaJornada(lerFormulario())).flatMap((faixa, indice) => {
+      const texto = document.createElement('span');
+      texto.textContent = faixa.join(' — ');
+      if (!indice) return [texto];
+      const separador = document.createElement('i');
+      separador.setAttribute('aria-hidden', 'true');
+      return [separador, texto];
+    }));
   }
 
   try {
     const dados = await chrome.storage.local.get(DEFAULTS);
     jornada.value = dados.jornada;
+    periodo.value = PERIODOS[dados.periodo] ? dados.periodo : DEFAULTS.periodo;
     intervalo.value = dados.intervalo;
   } catch {
     mensagem('Não foi possível carregar os dados salvos.', 'error');
@@ -38,6 +62,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   atualizarHorario();
 
   jornada.addEventListener('change', atualizarHorario);
+  periodo.addEventListener('change', atualizarHorario);
 
   salvar.addEventListener('click', async () => {
     if (!form.reportValidity()) return;
@@ -65,7 +90,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         target: { tabId: aba.id, allFrames: true },
         world: 'MAIN',
         func: preencherOrdemServico,
-        args: [configuracao]
+        args: [{ ...configuracao, horarios: horariosDaJornada(configuracao) }]
       });
       const execucao = execucoes.find(item => item.result?.ok) ||
         execucoes.find(item => item.result?.encontrouTela);
@@ -125,8 +150,13 @@ async function preencherOrdemServico(configuracao) {
     return { ok: false, encontrouTela: false, mensagem: 'Tela de períodos não encontrada nesta página.' };
   }
 
+  // Os horarios chegam calculados pelo popup; os padroes cobrem chamadas antigas.
+  const horarios = configuracao.horarios ||
+    { 1: ['08:00', '12:00'], 2: ['13:00', configuracao.jornada === '8' ? '17:00' : '18:00'] };
+  const quantidade = Object.keys(horarios).length;
+
   let periodos = getPeriodCards();
-  if (periodos.length < 2) {
+  if (periodos.length < quantidade) {
     const adicionar = [...document.querySelectorAll('button')]
       .find(botao => botao.textContent.trim() === 'Adicionar Período');
     if (!adicionar) {
@@ -135,16 +165,14 @@ async function preencherOrdemServico(configuracao) {
     adicionar.click();
     periodos = await aguardar(() => {
       const atuais = getPeriodCards();
-      return atuais.length >= 2 ? atuais : null;
+      return atuais.length >= quantidade ? atuais : null;
     });
   }
 
-  if (!periodos || periodos.length < 2) {
+  if (!periodos || periodos.length < quantidade) {
     return { ok: false, encontrouTela: true, mensagem: 'O segundo período não carregou a tempo.' };
   }
 
-  const fim = configuracao.jornada === '8' ? '17:00' : '18:00';
-  const horarios = { 1: ['08:00', '12:00'], 2: ['13:00', fim] };
   const chave = '__osVelozPeriodos';
   window[chave]?.();
   const projetos = new Map();
@@ -162,7 +190,7 @@ async function preencherOrdemServico(configuracao) {
         projetos.set(numero, { card, projeto: getTriggerByLabel('Projeto', card)?.textContent || '' });
       }
     }
-    if (!removeuPeriodo && getPeriodCards().length === 1) {
+    if (quantidade > 1 && !removeuPeriodo && getPeriodCards().length === 1) {
       [...document.querySelectorAll('button')]
         .find(botao => botao.textContent.trim() === 'Adicionar Período')?.click();
     }
@@ -210,11 +238,19 @@ async function preencherOrdemServico(configuracao) {
   };
   preencherHorarios(true);
   await pausa(intervalo);
-  const completos = getPeriodCards().filter(item => horarios[item.numero]).length === 2 &&
-    getPeriodCards().filter(item => horarios[item.numero]).every(({ numero, card }) =>
+  const preenchidos = getPeriodCards().filter(item => horarios[item.numero]);
+  const completos = preenchidos.length === quantidade &&
+    preenchidos.every(({ numero, card }) =>
       card.querySelectorAll('input[type="time"]').length === 2 &&
       [...card.querySelectorAll('input[type="time"]')].every((input, indice) => input.value === horarios[numero][indice]));
+  const descricao = quantidade === 1
+    ? `Período 1 preenchido (${horarios[1].join('–')})`
+    : 'Dois períodos preenchidos';
+  const extras = getPeriodCards().length - quantidade;
+  const aviso = extras > 0
+    ? ` Há ${extras} período(s) a mais na tela; remova-os se não quiser salvá-los.`
+    : '';
   return { ok: completos, encontrouTela: true, mensagem: completos
-    ? `Dois períodos preenchidos. Os horários serão reaplicados ao trocar o projeto. Nenhuma OS foi salva.`
-    : 'Confira os horários dos dois períodos. Nenhuma OS foi salva.' };
+    ? `${descricao}. Os horários serão reaplicados ao trocar o projeto.${aviso} Nenhuma OS foi salva.`
+    : `Confira os horários do formulário.${aviso} Nenhuma OS foi salva.` };
 }

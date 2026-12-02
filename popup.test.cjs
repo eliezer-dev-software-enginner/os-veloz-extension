@@ -50,7 +50,11 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     setTimeout(callback) { return setTimeout(callback, 0); }, clearTimeout
   });
   vm.runInContext(source, context);
-  const retorno = {executar: context.preencherOrdemServico, periodos, observers,
+  const retorno = {executar: context.preencherOrdemServico,
+    // Mesmo formato que o popup injeta na pagina.
+    preencher: configuracao => context.preencherOrdemServico(
+      {...configuracao, horarios: context.horariosDaJornada(configuracao)}),
+    horariosDaJornada: context.horariosDaJornada, periodos, observers,
     get clicksAdicionar() {return clicksAdicionar;},
     mutate() { observers.filter(o => o.active).forEach(o => o.callback()); },
     get ouvintesClique() { return cliques.size; },
@@ -141,6 +145,56 @@ test('nova execucao volta a criar os dois periodos e troca o ouvinte de clique',
   await tela.executar({jornada:'9'});
   assert.equal(tela.periodos.length, 2);
   assert.equal(tela.ouvintesClique, 1);
+});
+
+test('calcula horarios do dia inteiro, da manha e da tarde', () => {
+  const {horariosDaJornada} = criarTela();
+  const json = valor => JSON.parse(JSON.stringify(valor));
+  assert.deepEqual(json(horariosDaJornada({jornada:'9', periodo:'dia'})), {1:['08:00','12:00'], 2:['13:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha'})), {1:['08:00','12:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'tarde'})), {1:['13:00','17:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'9'})), {1:['08:00','12:00'], 2:['13:00','18:00']});
+});
+
+test('so a manha preenche um periodo sem adicionar o segundo', async () => {
+  const tela = criarTela();
+  const resultado = await tela.preencher({jornada:'9', periodo:'manha'});
+  assert.equal(resultado.ok, true);
+  assert.match(resultado.mensagem, /Período 1 preenchido \(08:00–12:00\)/);
+  assert.equal(tela.clicksAdicionar, 0);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00']]);
+  tela.mutate(); await wait();
+  assert.equal(tela.periodos.length, 1);
+});
+
+test('so a tarde usa o periodo 1 e reaplica apos troca de cliente e projeto', async () => {
+  const tela = criarTela();
+  await tela.preencher({jornada:'8', periodo:'tarde'});
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['13:00','17:00']);
+  tela.periodos[0].projeto.textContent = 'Projeto de outro cliente';
+  tela.periodos[0].inputs.forEach(i => {i.value = '';});
+  tela.mutate(); await wait();
+  assert.equal(tela.clicksAdicionar, 0);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['13:00','17:00']]);
+});
+
+test('meio periodo avisa sobre periodos extras e nao os altera', async () => {
+  const tela = criarTela({total:2});
+  tela.periodos[1].inputs[0].value = '14:00';
+  const resultado = await tela.preencher({jornada:'9', periodo:'manha'});
+  assert.match(resultado.mensagem, /1 período\(s\) a mais/);
+  assert.equal(tela.periodos[1].inputs[0].value, '14:00');
+  assert.equal(tela.periodos[1].inputs[1].value, '');
+});
+
+test('troca de dia inteiro para meio periodo nao recria o segundo periodo', async () => {
+  const tela = criarTela();
+  await tela.preencher({jornada:'9', periodo:'dia'});
+  tela.periodos.pop();
+  await tela.preencher({jornada:'9', periodo:'tarde'});
+  tela.mutate(); await wait();
+  assert.equal(tela.periodos.length, 1);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['13:00','18:00']);
 });
 
 test('nao age fora do portal ou sem formulario de periodos', async () => {

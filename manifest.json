@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "OS Veloz",
-  "version": "1.1.1",
-  "description": "Cria dois períodos e preenche os horários, independentemente do cliente ou projeto selecionado.",
+  "version": "1.2.0",
+  "description": "Preenche os horários do dia inteiro, só da manhã ou só da tarde no cadastro de OS, independentemente do cliente ou projeto.",
   "permissions": ["activeTab", "scripting", "storage"],
   "action": {
     "default_title": "OS Veloz",

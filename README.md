@@ -1,6 +1,6 @@
 # OS Veloz
 
-Extensão de navegador (Manifest V3) para criar dois períodos e preencher seus horários no cadastro de OS do [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders), independentemente do cliente ou projeto escolhido.
+Extensão de navegador (Manifest V3) que preenche os horários do cadastro de OS do [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders): o dia inteiro em dois períodos, ou só a manhã ou só a tarde em uma OS separada, independentemente do cliente ou projeto escolhido.
 
 ## Instalação e atualização
 
@@ -16,17 +16,27 @@ O botão **Abrir site da OS ↗** abre o cadastro do Portal Consultor em uma nov
 
 1. Abra o cadastro da OS no portal e escolha o cliente desejado.
 2. Abra a extensão e escolha a jornada: **9 horas** (`08:00–12:00` e `13:00–18:00`) ou **8 horas** (`08:00–12:00` e `13:00–17:00`).
-3. Clique em **Preencher períodos**. O segundo período é adicionado se necessário; os horários dos períodos 1 e 2 são preenchidos.
-4. Escolha ou troque o projeto de cada período normalmente. A extensão reaplica os horários após o reset do portal. Não é necessário manter o popup aberto.
-5. Preencha tarefas e descrições e confira os dados. A extensão não salva OS; concluir o cadastro é uma ação manual no portal.
+3. Em **O que lançar nesta OS**, escolha **Dia inteiro**, **Só a manhã** ou **Só a tarde**. O resumo abaixo mostra os horários que serão usados.
+4. Clique em **Preencher períodos**. No dia inteiro, o segundo período é adicionado se necessário e os períodos 1 e 2 são preenchidos. Em meio período, só o período 1 é preenchido e nenhum outro é adicionado.
+5. Escolha ou troque o projeto de cada período normalmente. A extensão reaplica os horários após o reset do portal. Não é necessário manter o popup aberto.
+6. Preencha tarefas e descrições e confira os dados. A extensão não salva OS; concluir o cadastro é uma ação manual no portal.
 
-Cliente e projeto não são selecionados pela extensão. As configurações antigas desses campos são ignoradas. **Salvar configuração** guarda apenas jornada e intervalo em `chrome.storage.local`, sem alterar o portal. **Preencher períodos** também guarda essas preferências.
+### Manhã e tarde com clientes ou projetos diferentes
+
+Cada OS do portal tem um único cliente. Para usar clientes ou projetos diferentes no mesmo dia, lance uma OS por turno:
+
+1. De manhã, escolha o cliente no portal, selecione **Só a manhã** na extensão e clique em **Preencher períodos**. Escolha o projeto, descreva a atividade e salve a OS no portal.
+2. À tarde, abra o cadastro de novo, escolha o outro cliente, selecione **Só a tarde** e clique em **Preencher períodos**. Escolha o projeto, descreva a atividade e salve.
+
+A escolha fica guardada; confira-a no popup antes de preencher. Se houver períodos além do primeiro na tela, a extensão não os altera e avisa no popup, para que você os remova antes de salvar.
+
+Cliente e projeto não são selecionados pela extensão. As configurações antigas desses campos são ignoradas. **Salvar configuração** guarda apenas jornada, turno e intervalo em `chrome.storage.local`, sem alterar o portal. **Preencher períodos** também guarda essas preferências.
 
 O intervalo (50 a 10000 ms, padrão 500) controla a espera entre atualizações. Após trocar um projeto, aguarde esse intervalo para os horários reaparecerem.
 
 Se a mudança de cliente recriar apenas o primeiro período, a extensão adiciona o segundo novamente. Períodos adicionais são preservados.
 
-Se você remover um período pela lixeira, a extensão respeita a remoção: não adiciona o período de volta e mantém os horários do período que restou, mesmo que o portal o renumere. Trocas de projeto continuam reaplicando os horários do período restante. Para voltar aos dois períodos, clique em **Preencher períodos** de novo. Horários manuais não vazios são preservados quando não há troca de projeto; campos vazios são recompostos automaticamente. Uma nova execução de **Preencher períodos** aplica novamente todos os horários da jornada selecionada.
+Se você remover um período pela lixeira, a extensão respeita a remoção: não adiciona o período de volta e mantém os horários do período que restou, mesmo que o portal o renumere. Trocas de projeto continuam reaplicando os horários do período restante. Para voltar aos dois períodos, clique em **Preencher períodos** de novo. Horários manuais não vazios são preservados quando não há troca de projeto; campos vazios são recompostos automaticamente. Uma nova execução de **Preencher períodos** aplica novamente todos os horários da jornada e do turno selecionados.
 
 O acompanhamento dura na página atual até ela ser recarregada. Depois de recarregar, ative **Preencher períodos** novamente. Consulte [funcionamento e validação](docs/funcionamento.md).
 
