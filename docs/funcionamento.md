@@ -18,7 +18,11 @@ Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes
 
 - Cinco testes novos no simulador: cálculo dos horários por turno e jornada; manhã sem adicionar o segundo período; tarde reaplicada após troca de projeto; aviso sobre períodos extras sem alterá-los; mudança de dia inteiro para meio período sem recriar o segundo período. Os 13 testes passam, e o simulador lança erro se o script clicar em Salvar OS ou selecionar cliente/projeto.
 - Popup executado no Node com DOM e APIs `chrome` simulados: carrega o turno salvo, atualiza o resumo de horários e injeta apenas os horários do turno escolhido.
-- Não houve teste no portal real: o navegador do agente estava sem sessão e credenciais não são digitadas pelo agente. Nenhuma OS foi salva.
+- Portal real, com login feito pelo usuário no navegador do agente: a função `preencherOrdemServico` desta versão foi injetada na página com os mesmos argumentos que o popup envia. Um bloqueio de `submit` em fase de captura ficou ativo durante todo o teste e não registrou nenhuma tentativa de envio.
+  - **Só a manhã** preencheu `08:00–12:00` no período 1 sem adicionar outro; os horários permaneceram após escolher o cliente DGB INTERNO e o projeto DEMANDAS INTERNAS.
+  - **Só a tarde** (jornada de 8 horas) preencheu `13:00–17:00`. A troca para o cliente HUGHES zerou os horários no portal, e a extensão os restaurou sem criar um segundo período; o projeto PORTAL FATURAMENTO -IPASS manteve os horários.
+  - **Dia inteiro** criou os dois períodos. Remover o período 2 pela lixeira não o recriou; remover o período 1 deixou o restante renumerado com `13:00–18:00`, também sem recriação.
+  - O formulário de teste foi descartado com o recarregamento da página. Nenhuma OS foi salva. A extensão instalada no navegador do usuário não foi usada nesse teste; recarregue-a para obter a versão 1.2.0.
 
 ## Validação em 02/12/2026 — versão 1.1.1
 
