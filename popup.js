@@ -42,6 +42,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const projeto = document.getElementById('projeto');
   const atualizarProjetos = document.getElementById('atualizarProjetos');
   const infoProjetos = document.getElementById('infoProjetos');
+  const fixar = document.getElementById('fixar');
+  // Dentro do painel fixo, o popup roda em um iframe sobre o portal.
+  const emPainel = new URLSearchParams(location.search).get('modo') === 'painel';
   let projetos = [];
   let projetoPorPeriodo = {};
 
@@ -143,6 +146,44 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch {
     mensagem('Não foi possível carregar os dados salvos.', 'error');
   }
+  function mostrarFixado(fixado) {
+    fixar.setAttribute('aria-pressed', String(fixado));
+    fixar.textContent = fixado ? '📌 Desafixar' : '📌 Fixar na página';
+  }
+
+  if (emPainel) {
+    document.body.classList.add('painel');
+    // Informa a altura ao painel para que ele acompanhe o conteúdo sem rolagem.
+    new ResizeObserver(() => window.parent.postMessage(
+      { tipo: 'os-veloz-altura', altura: document.documentElement.scrollHeight }, PORTAL.slice(0, -1)
+    )).observe(document.body);
+  }
+  try {
+    mostrarFixado((await chrome.storage.local.get({ painelFixo: false })).painelFixo === true);
+  } catch {
+    mostrarFixado(false);
+  }
+
+  fixar.addEventListener('click', async () => {
+    const fixado = fixar.getAttribute('aria-pressed') !== 'true';
+    try {
+      await chrome.storage.local.set({ painelFixo: fixado });
+      mostrarFixado(fixado);
+      if (!fixado) {
+        mensagem('Painel desafixado.', 'success');
+        return;
+      }
+      const aba = await abaDoPortal().catch(() => null);
+      if (String(aba?.url || '').startsWith(PORTAL)) {
+        window.close();
+      } else {
+        mensagem('Fixado: o painel aparece quando você abrir o Portal Consultor.', 'success');
+      }
+    } catch {
+      mensagem('Não foi possível alterar o painel fixo.', 'error');
+    }
+  });
+
   selecionarProjetoDoPeriodo();
   atualizarHorario();
   if (!projetos.length) carregarProjetos(true);
@@ -200,7 +241,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       const selecao = escolhido ? { cliente: escolhido.cliente, projeto: escolhido.nome } : null;
 
       const execucoes = await chrome.scripting.executeScript({
-        target: { tabId: aba.id, allFrames: true },
+        // So o documento principal: o formulario nao usa iframes e o painel fixo e um.
+        target: { tabId: aba.id },
         world: 'MAIN',
         func: preencherOrdemServico,
         args: [{ ...configuracao, horarios: horariosDaJornada(configuracao), selecao }]

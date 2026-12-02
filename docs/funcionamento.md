@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.4.0
+# Preenchimento dos períodos — versão 1.5.0
 
 ## Escopo
 
@@ -27,6 +27,21 @@ Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes
 A escrita ocorre uma vez por elemento do filtro (um `WeakSet` registra os já tratados), novamente após um clique em **Limpar** (50 ms depois, para o portal restaurar o padrão antes) e quando a opção é ligada com a página aberta (`chrome.storage.onChanged`). Datas alteradas pelo usuário depois disso são preservadas. O script não clica em **Pesquisar**: a lista do portal só carrega com esse clique.
 
 O popup salva a chave ao alternar, sem depender de **Salvar configuração**.
+
+## Painel fixo
+
+Um popup de ação do navegador fecha quando perde o foco, e isso não pode ser desativado. O painel fixo contorna essa limitação: `painel.js`, content script do portal, lê `painelFixo` de `chrome.storage.local` e, quando ativo, insere em `document.documentElement` (fora da raiz React do portal) um host com Shadow DOM. Ele contém uma barra arrastável e um iframe com `popup.html?modo=painel`. Por isso `popup.html`, `popup.css` e `popup.js` estão em `web_accessible_resources`, restritos ao portal. Chromium não aplica a CSP da página (`default-src 'self'`) a esses recursos da extensão; isso não pôde ser verificado com a extensão instalada pelo agente.
+
+- O botão **📌 Fixar na página** alterna `painelFixo`; cada aba do portal reage por `chrome.storage.onChanged`, e o estado persiste entre recarregamentos até ser desafixado.
+- Em modo painel, o popup oculta o cabeçalho e o botão de fixar e envia sua altura ao content script com `postMessage` (origem de destino: o portal). O content script só aceita a mensagem do próprio iframe e da origem da extensão e limita a altura à janela.
+- O arrasto usa eventos de ponteiro na barra, desativa os eventos do iframe durante o movimento e salva `painelPosicao`, ajustada para continuar visível.
+- O preenchimento injeta o script só no documento principal da aba (antes, `allFrames`), porque o formulário não usa iframes e o próprio painel é um iframe da extensão.
+
+## Validação em 02/12/2026 — versão 1.5.0
+
+- Portal real, com `painel.js` injetado e `chrome` simulado (o iframe apontou para uma URL do próprio portal no lugar de `popup.html`): o painel apareceu no canto superior direito; um clique real no portal fora dele não o fechou; um arrasto real pela barra o moveu de (262, 12) para (82, 124) e salvou a posição; a altura enviada pelo iframe foi aplicada, mensagens de outra fonte foram ignoradas e uma altura excessiva ficou limitada à janela; recolher e expandir funcionaram; Desafixar removeu o painel; fixar de novo o reabriu na posição salva. O teste revelou que a altura inicial de 560 px passava de uma janela de 541 px; ela passou a ser limitada à janela desde a criação. A página foi recarregada ao fim.
+- Popup executado no Node com APIs simuladas: fixar com o portal na aba salva `painelFixo` e fecha o popup; em outra aba avisa sem fechar; desafixar limpa o estado; o modo painel aplica a classe própria e envia a altura ao portal; o preenchimento usa só o frame principal.
+- Os 25 testes automatizados continuam passando. O painel com a extensão real instalada no Brave (iframe de `chrome-extension://` e APIs `chrome` dentro dele) não foi testado pelo agente.
 
 ## Validação em 02/12/2026 — versão 1.4.0
 

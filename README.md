@@ -12,6 +12,16 @@ Não há build nem dependências de pacote.
 
 ## Uso
 
+### Painel fixo
+
+O popup do navegador sempre fecha ao clicar fora dele. Para lançar várias OS seguidas sem reabri-lo, clique em **📌 Fixar na página**:
+
+- A extensão passa a aparecer em um painel sobre o Portal Consultor, com as mesmas opções do popup. Cliques na página não o fecham.
+- O painel continua ao recarregar ou navegar pelo portal. Arraste-o pela barra azul para mudar de lugar (a posição fica salva) e use **–** para recolhê-lo.
+- Para encerrar, clique em **Desafixar** na barra do painel, ou em **📌 Desafixar** no popup.
+
+Fixar com o portal aberto fecha o popup e mostra o painel na hora; fixar em outra aba faz o painel aparecer quando você abrir o portal.
+
 O botão **Abrir site da OS ↗** abre o cadastro do Portal Consultor em uma nova aba, sem preencher ou salvar a OS.
 
 1. Abra o cadastro da OS no portal.
