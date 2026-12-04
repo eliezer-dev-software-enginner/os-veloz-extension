@@ -2,7 +2,7 @@
 
 Extensão para navegadores Chromium (Manifest V3) que agiliza o lançamento de ordens de serviço no [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders) da DGB Tecnologia. Ela escolhe o projeto e preenche os horários da jornada no cadastro de OS. Você só descreve a atividade e salva.
 
-**Versão atual:** 1.6.0.
+**Versão atual:** 1.7.0.
 
 ## Recursos
 
@@ -10,6 +10,7 @@ Extensão para navegadores Chromium (Manifest V3) que agiliza o lançamento de o
 - **Projetos:** traz numa única lista os projetos de todos os seus clientes e seleciona o cliente e o projeto escolhidos no formulário.
 - **Painel fixo:** mantém a extensão aberta sobre o portal, sem fechar ao clicar na página, até você desafixá-la.
 - **Gestão de OS até hoje:** faz o filtro **Até** da Gestão de OS usar a data atual em vez do fim do mês.
+- **Confirmar “Salvar mesmo assim”:** opcionalmente, confirma sozinha o aviso que o portal mostra depois do seu clique em **Salvar**.
 - **Proteção contra resets:** reaplica os horários quando o portal os apaga ao trocar o cliente ou o projeto e respeita os períodos removidos pela lixeira.
 
 A extensão nunca salva uma OS: conferir e clicar em **Salvar OS** é sempre uma ação sua.
@@ -89,6 +90,14 @@ Na [Gestão de OS](https://portalconsultor.dgbtecnologia.com.br/search), o filtr
 - A extensão não pesquisa: clique em **Pesquisar** normalmente.
 - A opção vem desligada e, depois de ligada, continua salva no navegador.
 
+### Confirmar “Salvar mesmo assim”
+
+Ao salvar, o portal às vezes mostra um aviso com o botão **Salvar mesmo assim**. Ative a chave **Confirmar “Salvar mesmo assim”** na extensão para que ela clique nesse botão por você:
+
+- Só confirma o aviso que aparece até 10 segundos depois de você clicar em **Salvar** (ou enviar o formulário com Enter). Avisos que surgem sem esse gesto seu não são tocados.
+- Cada salvamento confirma no máximo um aviso.
+- A opção vem desligada e, depois de ligada, continua salva no navegador. Com ela ligada, você não lê o aviso: confira os dados antes de salvar.
+
 ### Comportamento no formulário
 
 - **Troca de cliente ou projeto:** o portal apaga os horários, e a extensão os preenche de novo depois do intervalo configurado.
@@ -115,13 +124,14 @@ Na [Gestão de OS](https://portalconsultor.dgbtecnologia.com.br/search), o filtr
 | `popup.html`, `popup.css`, `popup.js` | Interface da extensão e scripts de preenchimento e de leitura dos projetos. |
 | `painel.js` | Painel fixo sobre o portal. |
 | `gestao.js` | Filtro **Até** da Gestão de OS. |
+| `confirmacao.js` | Confirmação opcional de **Salvar mesmo assim**. |
 | `*.test.cjs` | Testes automatizados com o executor nativo do Node.js. |
 | `docs/funcionamento.md` | Detalhes técnicos e histórico de validação. |
 
 ## Testes
 
 ```bash
-node --test popup.test.cjs gestao.test.cjs manifest.test.cjs
+node --test popup.test.cjs gestao.test.cjs manifest.test.cjs confirmacao.test.cjs
 ```
 
 Os testes simulam o formulário do portal e falham se algum script tentar clicar em **Salvar OS**.

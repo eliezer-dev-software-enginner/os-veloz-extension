@@ -39,6 +39,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const status = document.getElementById('status');
   const resumo = document.getElementById('resumo');
   const ateHoje = document.getElementById('ateHoje');
+  const confirmarSalvar = document.getElementById('confirmarSalvar');
   const projeto = document.getElementById('projeto');
   const atualizarProjetos = document.getElementById('atualizarProjetos');
   const infoProjetos = document.getElementById('infoProjetos');
@@ -141,7 +142,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const dados = await chrome.storage.local.get(DEFAULTS);
     jornada.value = dados.jornada;
     periodo.value = PERIODOS[dados.periodo] ? dados.periodo : DEFAULTS.periodo;
-    ateHoje.checked = (await chrome.storage.local.get({ ateHoje: false })).ateHoje === true;
+    const chaves = await chrome.storage.local.get({ ateHoje: false, confirmarSalvar: false });
+    ateHoje.checked = chaves.ateHoje === true;
+    confirmarSalvar.checked = chaves.confirmarSalvar === true;
     intervalo.value = dados.intervalo;
   } catch {
     mensagem('Não foi possível carregar os dados salvos.', 'error');
@@ -213,6 +216,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         : 'Gestão de OS: o filtro “Até” volta ao padrão do portal na próxima abertura.', 'success');
     } catch {
       ateHoje.checked = !ateHoje.checked;
+      mensagem('Não foi possível salvar a opção.', 'error');
+    }
+  });
+
+  // Também é salva ao alternar; o content script do portal reage na hora.
+  confirmarSalvar.addEventListener('change', async () => {
+    try {
+      await chrome.storage.local.set({ confirmarSalvar: confirmarSalvar.checked });
+      mensagem(confirmarSalvar.checked
+        ? 'O aviso “Salvar mesmo assim” será confirmado após o seu Salvar.'
+        : 'O aviso “Salvar mesmo assim” voltará a esperar o seu clique.', 'success');
+    } catch {
+      confirmarSalvar.checked = !confirmarSalvar.checked;
       mensagem('Não foi possível salvar a opção.', 'error');
     }
   });

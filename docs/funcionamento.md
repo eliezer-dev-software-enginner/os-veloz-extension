@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.6.0
+# Preenchimento dos períodos — versão 1.7.0
 
 ## Escopo
 
@@ -37,6 +37,10 @@ Um popup de ação do navegador fecha quando perde o foco, e isso não pode ser 
 - O arrasto usa eventos de ponteiro na barra, desativa os eventos do iframe durante o movimento e salva `painelPosicao`, ajustada para continuar visível.
 - O preenchimento injeta o script só no documento principal da aba (antes, `allFrames`), porque o formulário não usa iframes e o próprio painel é um iframe da extensão.
 
+## Confirmação de “Salvar mesmo assim”
+
+`confirmacao.js`, content script do portal, lê `confirmarSalvar` (padrão `false`) de `chrome.storage.local` e reage a mudanças sem recarregar a página. Com a opção ligada, um clique com `isTrusted` em um botão cujo texto começa por “Salvar” (exceto o próprio “Salvar mesmo assim”), ou um `submit` com `isTrusted`, arma a confirmação por 10 segundos. Um `MutationObserver` procura então um botão habilitado com o texto exato “Salvar mesmo assim” (sem diferenciar maiúsculas e espaços), clica nele uma vez e desarma. Cliques gerados por scripts, inclusive os da própria extensão, não armam a confirmação, e desligar a opção desarma uma confirmação pendente. Esse é o único caso em que a extensão clica num botão que conclui o salvamento, e só por escolha explícita do usuário.
+
 ## Data da OS após salvar
 
 Ao salvar uma OS, o portal volta o seletor **Data da OS** para o padrão. Para lançar a manhã e a tarde de ontem em sequência, o acompanhamento instalado por **Preencher períodos** escuta o `submit` do formulário em fase de captura e guarda o valor do `select` oculto do seletor (por exemplo, `2026-12-03`). Nas atualizações seguintes do observer, se esse valor mudar em até 15 segundos, a extensão abre o combo e clica na opção de mesmo valor. A restauração acontece uma vez por envio. Se o envio não trocar a data (por exemplo, por validação do portal), nada é alterado, e trocas manuais fora desse intervalo são preservadas. Uma nova execução remove o ouvinte de `submit` anterior.
@@ -44,6 +48,12 @@ Ao salvar uma OS, o portal volta o seletor **Data da OS** para o padrão. Para l
 ## Permissão do portal
 
 `chrome.scripting.executeScript` exige acesso à página. Até a versão 1.5.0, esse acesso vinha só de `activeTab`, concedido quando o popup é aberto pelo ícone da extensão. No painel fixo, que é um iframe sobre o portal, não há esse gesto, e preencher ou carregar projetos falhava com "Cannot access contents of the page. Extension manifest must request permission to access the respective host." Desde a 1.5.1, `host_permissions` declara `https://portalconsultor.dgbtecnologia.com.br/*`, o mesmo padrão dos content scripts e dos recursos do painel. `manifest.test.cjs` garante que todo padrão usado pela extensão esteja coberto.
+
+## Validação em 04/12/2026 — versão 1.7.0
+
+- Seis testes de `confirmacao.js` no simulador, com relógio controlado: desligado por padrão; ligado, confirma o aviso após um clique real em Salvar sem clicar em Salvar OS; no máximo uma confirmação por clique; nada sem clique, com clique sintético ou após 10 segundos; outros botões não armam e o Enter no formulário arma; desligar desarma e ligar com a página aberta funciona. As quatro suítes somam 36 testes, todos passando.
+- Popup executado no Node com APIs simuladas: a chave carrega desligada, lembra o estado salvo e grava `confirmarSalvar` ao alternar.
+- O aviso real do portal não foi inspecionado: o texto do botão vem da descrição do usuário, e o aviso só aparece ao salvar uma OS, o que o agente não faz.
 
 ## Validação em 04/12/2026 — versão 1.6.0
 
