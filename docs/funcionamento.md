@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.5.0
+# Preenchimento dos períodos — versão 1.5.1
 
 ## Escopo
 
@@ -36,6 +36,16 @@ Um popup de ação do navegador fecha quando perde o foco, e isso não pode ser 
 - Em modo painel, o popup oculta o cabeçalho e o botão de fixar e envia sua altura ao content script com `postMessage` (origem de destino: o portal). O content script só aceita a mensagem do próprio iframe e da origem da extensão e limita a altura à janela.
 - O arrasto usa eventos de ponteiro na barra, desativa os eventos do iframe durante o movimento e salva `painelPosicao`, ajustada para continuar visível.
 - O preenchimento injeta o script só no documento principal da aba (antes, `allFrames`), porque o formulário não usa iframes e o próprio painel é um iframe da extensão.
+
+## Permissão do portal
+
+`chrome.scripting.executeScript` exige acesso à página. Até a versão 1.5.0, esse acesso vinha só de `activeTab`, concedido quando o popup é aberto pelo ícone da extensão. No painel fixo, que é um iframe sobre o portal, não há esse gesto, e preencher ou carregar projetos falhava com "Cannot access contents of the page. Extension manifest must request permission to access the respective host." Desde a 1.5.1, `host_permissions` declara `https://portalconsultor.dgbtecnologia.com.br/*`, o mesmo padrão dos content scripts e dos recursos do painel. `manifest.test.cjs` garante que todo padrão usado pela extensão esteja coberto.
+
+## Validação em 04/12/2026 — versão 1.5.1
+
+- Erro relatado pelo usuário no Brave ao usar a extensão: "Cannot access contents of the page". Causa: falta de `host_permissions` para o portal; o painel fixo não recebe `activeTab`.
+- Dois testes do manifest: `host_permissions` declara o portal e cobre os padrões de `content_scripts` e `web_accessible_resources`. As três suítes passam.
+- A extensão recarregada no Brave não foi testada pelo agente.
 
 ## Validação em 02/12/2026 — versão 1.5.0
 

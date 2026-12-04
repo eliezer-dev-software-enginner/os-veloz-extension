@@ -2,7 +2,7 @@
 
 Extensão para navegadores Chromium (Manifest V3) que agiliza o lançamento de ordens de serviço no [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders) da DGB Tecnologia. Ela escolhe o projeto e preenche os horários da jornada no cadastro de OS. Você só descreve a atividade e salva.
 
-**Versão atual:** 1.5.0.
+**Versão atual:** 1.5.1.
 
 ## Recursos
 
@@ -29,6 +29,8 @@ A extensão nunca salva uma OS: conferir e clicar em **Salvar OS** é sempre uma
 Não há etapa de build nem dependências.
 
 **Atualização:** depois de atualizar os arquivos, clique em **Recarregar** na extensão e recarregue as abas do portal que estiverem abertas.
+
+**Permissões:** a extensão pede acesso apenas ao Portal Consultor, para preencher o formulário também pelo painel fixo, e guarda as preferências no navegador.
 
 ## Uso
 
@@ -114,7 +116,7 @@ Na [Gestão de OS](https://portalconsultor.dgbtecnologia.com.br/search), o filtr
 ## Testes
 
 ```bash
-node --test popup.test.cjs gestao.test.cjs
+node --test popup.test.cjs gestao.test.cjs manifest.test.cjs
 ```
 
 Os testes simulam o formulário do portal e falham se algum script tentar clicar em **Salvar OS**.

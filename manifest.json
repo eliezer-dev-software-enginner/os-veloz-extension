@@ -1,12 +1,15 @@
 {
   "manifest_version": 3,
   "name": "OS Veloz",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Escolhe o projeto e preenche os horários do cadastro de OS (dia inteiro, manhã ou tarde); pode filtrar a Gestão de OS até hoje.",
   "permissions": [
     "activeTab",
     "scripting",
     "storage"
+  ],
+  "host_permissions": [
+    "https://portalconsultor.dgbtecnologia.com.br/*"
   ],
   "action": {
     "default_title": "OS Veloz",
