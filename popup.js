@@ -408,6 +408,47 @@ async function preencherOrdemServico(configuracao) {
   // recria-lo e nao trata a renumeracao dos cards restantes como troca de projeto.
   let removeuPeriodo = false;
   let rebasear = false;
+  // Ao salvar, o portal pode voltar a Data da OS para o padrao. A data escolhida
+  // no envio (por exemplo, Ontem) e selecionada de novo para a proxima OS.
+  const ESPERA_RESTAURAR_DATA = 15000;
+  let dataParaRestaurar = null;
+  let restaurandoData = false;
+
+  function campoData() {
+    const label = [...document.querySelectorAll('label')]
+      .find(item => item.textContent.trim().startsWith('Data da OS'));
+    const area = label?.parentElement;
+    return {
+      botao: area?.querySelector('button[role="combobox"]') || null,
+      select: area?.querySelector('select') || null
+    };
+  }
+
+  function registrarEnvio() {
+    const { botao, select } = campoData();
+    if (!botao || !select?.value) return;
+    dataParaRestaurar = { valor: select.value, ate: Date.now() + ESPERA_RESTAURAR_DATA };
+  }
+
+  async function restaurarData() {
+    if (!dataParaRestaurar || restaurandoData) return;
+    if (Date.now() > dataParaRestaurar.ate) {
+      dataParaRestaurar = null;
+      return;
+    }
+    const { botao, select } = campoData();
+    // Enquanto a data nao muda, o envio pode ainda estar em andamento.
+    if (!botao || !select || select.value === dataParaRestaurar.valor) return;
+    const opcao = [...select.options].find(item => item.value === dataParaRestaurar.valor);
+    dataParaRestaurar = null;
+    if (!opcao) return;
+    restaurandoData = true;
+    try {
+      await escolher(botao, opcao.textContent.trim());
+    } finally {
+      restaurandoData = false;
+    }
+  }
 
   function preencherHorarios(forcar = false) {
     if (rebasear) {
@@ -441,6 +482,7 @@ async function preencherOrdemServico(configuracao) {
     timer = setTimeout(() => {
       timer = null;
       preencherHorarios();
+      restaurarData();
     }, intervalo);
   }
 
@@ -458,10 +500,12 @@ async function preencherOrdemServico(configuracao) {
     attributes: true, attributeFilter: ['value']
   });
   document.addEventListener('click', registrarRemocao, true);
+  document.addEventListener('submit', registrarEnvio, true);
   window[chave] = () => {
     observer.disconnect();
     clearTimeout(timer);
     document.removeEventListener('click', registrarRemocao, true);
+    document.removeEventListener('submit', registrarEnvio, true);
   };
   preencherHorarios(true);
   await pausa(intervalo);

@@ -2,7 +2,7 @@
 
 Extensão para navegadores Chromium (Manifest V3) que agiliza o lançamento de ordens de serviço no [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders) da DGB Tecnologia. Ela escolhe o projeto e preenche os horários da jornada no cadastro de OS. Você só descreve a atividade e salva.
 
-**Versão atual:** 1.5.1.
+**Versão atual:** 1.6.0.
 
 ## Recursos
 
@@ -61,6 +61,10 @@ Cada OS tem um único cliente. Para trabalhar em clientes ou projetos diferentes
 
 Cada turno lembra o último projeto escolhido. Mesmo assim, confira o turno no popup antes de preencher.
 
+### Lançar OS de outro dia
+
+Para lançar OS de ontem ou de um dia liberado, escolha a data em **Data da OS** no portal antes de clicar em **Preencher períodos**. Depois que você salvar, a extensão seleciona essa data de novo no formulário seguinte. Assim, a OS da tarde do mesmo dia já começa com a data certa. Confira a data antes de salvar.
+
 ### Lista de projetos
 
 A lista **Projetos** mostra os projetos alocados a você, agrupados por cliente: são os mesmos que o formulário de OS oferece. Ela é carregada na primeira vez que você abre a extensão com o portal logado e fica salva no navegador. Quando receber um projeto novo, clique em **↻** com o portal aberto para atualizá-la.
@@ -91,6 +95,7 @@ Na [Gestão de OS](https://portalconsultor.dgbtecnologia.com.br/search), o filtr
 - **Lixeira:** um período removido por você não volta, e o período que sobra mantém os horários dele. Clique em **Preencher períodos** de novo para voltar à configuração do turno.
 - **Horários manuais:** são mantidos enquanto o projeto do período não muda.
 - **Intervalo:** de 50 a 10000 ms, padrão 500. Define a espera entre as atualizações.
+- **Data da OS:** a data selecionada ao salvar é restaurada se o portal a trocar nos 15 segundos seguintes. Uma troca feita por você em outro momento não é desfeita.
 - **Recarregar a página:** encerra o acompanhamento. Clique em **Preencher períodos** de novo.
 
 **Salvar configuração** guarda a jornada, o turno e o intervalo sem alterar o portal. **Preencher períodos** também os guarda.

@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.5.1
+# Preenchimento dos períodos — versão 1.6.0
 
 ## Escopo
 
@@ -37,9 +37,19 @@ Um popup de ação do navegador fecha quando perde o foco, e isso não pode ser 
 - O arrasto usa eventos de ponteiro na barra, desativa os eventos do iframe durante o movimento e salva `painelPosicao`, ajustada para continuar visível.
 - O preenchimento injeta o script só no documento principal da aba (antes, `allFrames`), porque o formulário não usa iframes e o próprio painel é um iframe da extensão.
 
+## Data da OS após salvar
+
+Ao salvar uma OS, o portal volta o seletor **Data da OS** para o padrão. Para lançar a manhã e a tarde de ontem em sequência, o acompanhamento instalado por **Preencher períodos** escuta o `submit` do formulário em fase de captura e guarda o valor do `select` oculto do seletor (por exemplo, `2026-12-03`). Nas atualizações seguintes do observer, se esse valor mudar em até 15 segundos, a extensão abre o combo e clica na opção de mesmo valor. A restauração acontece uma vez por envio. Se o envio não trocar a data (por exemplo, por validação do portal), nada é alterado, e trocas manuais fora desse intervalo são preservadas. Uma nova execução remove o ouvinte de `submit` anterior.
+
 ## Permissão do portal
 
 `chrome.scripting.executeScript` exige acesso à página. Até a versão 1.5.0, esse acesso vinha só de `activeTab`, concedido quando o popup é aberto pelo ícone da extensão. No painel fixo, que é um iframe sobre o portal, não há esse gesto, e preencher ou carregar projetos falhava com "Cannot access contents of the page. Extension manifest must request permission to access the respective host." Desde a 1.5.1, `host_permissions` declara `https://portalconsultor.dgbtecnologia.com.br/*`, o mesmo padrão dos content scripts e dos recursos do painel. `manifest.test.cjs` garante que todo padrão usado pela extensão esteja coberto.
+
+## Validação em 04/12/2026 — versão 1.6.0
+
+- Três testes novos no simulador, com o seletor de data como combo e `select` oculto: depois do envio e do reset para Hoje, a data Ontem volta a ser selecionada; sem envio, ou quando o envio não troca a data, nada muda; uma nova execução não duplica o ouvinte de envio. Os dois primeiros desses comportamentos falham com o `popup.js` da versão 1.5.1. Os 30 testes das três suítes passam.
+- A estrutura do seletor (rótulo **Data da OS**, combo Radix e `select` oculto com valores `AAAA-MM-DD`) foi conferida no HTML do cadastro real fornecido pelo usuário. A escolha por clique no combo é a mesma usada e validada para Cliente e Projeto.
+- Não houve teste no portal real: o navegador do agente estava sem sessão, e o comportamento depende de salvar uma OS, o que o agente não faz.
 
 ## Validação em 04/12/2026 — versão 1.5.1
 

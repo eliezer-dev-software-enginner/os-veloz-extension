@@ -20,6 +20,22 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     }}));
   }};
   const clienteLabel = {textContent: 'Cliente *', parentElement: {querySelector: () => cliente}};
+  // Seletor Data da OS: combo Radix com um select oculto que guarda o valor.
+  const opcoesData = [
+    {value: '2026-12-04', textContent: 'Hoje (04/12/2026)'},
+    {value: '2026-12-03', textContent: 'Ontem (03/12/2026)'}
+  ];
+  const dataSelect = {value: '2026-12-04', options: opcoesData};
+  const dataBotao = {textContent: 'Hoje (04/12/2026)', cliques: 0, click() {
+    dataBotao.cliques++;
+    abertas = opcoesData.map(opcao => ({textContent: opcao.textContent, click() {
+      abertas = [];
+      dataSelect.value = opcao.value;
+      dataBotao.textContent = opcao.textContent;
+    }}));
+  }};
+  const dataLabel = {textContent: 'Data da OS *', parentElement: {
+    querySelector: seletor => seletor === 'select' ? dataSelect : dataBotao}};
   const observers = [];
   class Input {
     constructor() { this.tagName = 'INPUT'; this.events = []; this.saved = ''; }
@@ -49,17 +65,24 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
   const adicionar = {textContent: 'Adicionar Período', click() { clicksAdicionar++; periodos.push(criarCard(2)); }};
   const salvar = {textContent: 'Salvar OS', click() { throw Error('NAO SALVAR OS'); }};
   const cliques = new Set();
+  const envios = new Set();
   const document = {
     body: {},
-    addEventListener(tipo, callback) { if (tipo === 'click') cliques.add(callback); },
-    removeEventListener(tipo, callback) { if (tipo === 'click') cliques.delete(callback); },
+    addEventListener(tipo, callback) {
+      if (tipo === 'click') cliques.add(callback);
+      if (tipo === 'submit') envios.add(callback);
+    },
+    removeEventListener(tipo, callback) {
+      if (tipo === 'click') cliques.delete(callback);
+      if (tipo === 'submit') envios.delete(callback);
+    },
     dispatchEvent(evento) { if (evento.key === 'Escape') abertas = []; },
     querySelectorAll(selector) {
       if (selector === 'div') return periodos.map(p => p.badge);
       if (selector === 'button') return [salvar, adicionar];
       if (selector === 'label') {
         if (!catalogo) throw Error('Nao selecionar cliente');
-        return [clienteLabel];
+        return [dataLabel, clienteLabel];
       }
       if (selector === '[role="option"]') return abertas;
       return [];
@@ -88,6 +111,22 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     get clicksAdicionar() {return clicksAdicionar;},
     mutate() { observers.filter(o => o.active).forEach(o => o.callback()); },
     get ouvintesClique() { return cliques.size; },
+    get ouvintesEnvio() { return envios.size; },
+    dataSelect, dataBotao,
+    escolherData(valor) {
+      const opcao = opcoesData.find(item => item.value === valor);
+      dataSelect.value = valor;
+      dataBotao.textContent = opcao.textContent;
+    },
+    // Simula Salvar OS: o portal recebe o submit e depois volta a data para Hoje.
+    salvar({resetar = true} = {}) {
+      envios.forEach(callback => callback({type: 'submit'}));
+      if (resetar) {
+        retorno.escolherData('2026-12-04');
+        periodos.splice(0, periodos.length, criarCard(1));
+      }
+      retorno.mutate();
+    },
     // Simula o portal: o clique na lixeira remove o card e renumera os restantes.
     remover(indice) {
       const removido = tela.periodos[indice];
@@ -285,6 +324,42 @@ test('erro na escolha encerra o acompanhamento da execucao anterior', async () =
   tela.mutate(); await wait();
   assert.equal(tela.periodos.length, 1);
   assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['','']);
+});
+
+test('depois de salvar, seleciona de novo a data escolhida no envio', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  tela.escolherData('2026-12-03');
+  await tela.preencher({jornada:'9', periodo:'manha', intervalo: 50,
+    selecao: {cliente: 'DGB INTERNO', projeto: 'HORAS EXTRAS'}});
+  const cliquesAntes = tela.dataBotao.cliques;
+  tela.salvar();
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(tela.dataSelect.value, '2026-12-03');
+  assert.equal(tela.dataBotao.textContent, 'Ontem (03/12/2026)');
+  assert.equal(tela.dataBotao.cliques, cliquesAntes + 1);
+  assert.equal(tela.abertas.length, 0);
+});
+
+test('nao mexe na data sem envio, nem quando o envio nao reseta o formulario', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  tela.escolherData('2026-12-03');
+  await tela.preencher({jornada:'9', periodo:'manha', intervalo: 50,
+    selecao: {cliente: 'DGB INTERNO', projeto: 'HORAS EXTRAS'}});
+  tela.escolherData('2026-12-04');
+  tela.mutate();
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(tela.dataSelect.value, '2026-12-04', 'troca manual sem envio e mantida');
+  tela.salvar({resetar: false});
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(tela.dataSelect.value, '2026-12-04');
+  assert.equal(tela.dataBotao.cliques, 0);
+});
+
+test('nova execucao troca o ouvinte de envio', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  await tela.preencher({jornada:'9', periodo:'manha', intervalo: 50});
+  await tela.preencher({jornada:'9', periodo:'tarde', intervalo: 50});
+  assert.equal(tela.ouvintesEnvio, 1);
 });
 
 test('le projetos alocados ao analista com nomes de cliente, so por GET', async () => {
