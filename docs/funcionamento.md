@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.7.0
+# Preenchimento dos períodos — versão 1.8.0
 
 ## Escopo
 
@@ -37,6 +37,10 @@ Um popup de ação do navegador fecha quando perde o foco, e isso não pode ser 
 - O arrasto usa eventos de ponteiro na barra, desativa os eventos do iframe durante o movimento e salva `painelPosicao`, ajustada para continuar visível.
 - O preenchimento injeta o script só no documento principal da aba (antes, `allFrames`), porque o formulário não usa iframes e o próprio painel é um iframe da extensão.
 
+## Horas extras
+
+`ehHorasExtras` reconhece o projeto pelo nome, sem acentos e sem diferenciar maiúsculas (`HORA(S) EXTRA(S)`, com espaço ou hífen). Com esse projeto escolhido, o popup mostra o seletor `horasExtras` (1 a 3, salvo em `chrome.storage.local`), desativa o turno e passa `horasExtras` para `horariosDaJornada`, que devolve um único período do fim da jornada (`17:00` ou `18:00`) até essa hora mais a quantidade escolhida. O preenchimento segue igual: escolhe cliente e projeto e aplica os horários no período 1, sem adicionar outro.
+
 ## Confirmação de “Salvar mesmo assim”
 
 `confirmacao.js`, content script do portal, lê `confirmarSalvar` (padrão `false`) de `chrome.storage.local` e reage a mudanças sem recarregar a página. Com a opção ligada, um clique com `isTrusted` em um botão cujo texto começa por “Salvar” (exceto o próprio “Salvar mesmo assim”), ou um `submit` com `isTrusted`, arma a confirmação por 10 segundos. Um `MutationObserver` procura então um botão habilitado com o texto exato “Salvar mesmo assim” (sem diferenciar maiúsculas e espaços), clica nele uma vez e desarma. Cliques gerados por scripts, inclusive os da própria extensão, não armam a confirmação, e desligar a opção desarma uma confirmação pendente. Esse é o único caso em que a extensão clica num botão que conclui o salvamento, e só por escolha explícita do usuário.
@@ -48,6 +52,12 @@ Ao salvar uma OS, o portal volta o seletor **Data da OS** para o padrão. Para l
 ## Permissão do portal
 
 `chrome.scripting.executeScript` exige acesso à página. Até a versão 1.5.0, esse acesso vinha só de `activeTab`, concedido quando o popup é aberto pelo ícone da extensão. No painel fixo, que é um iframe sobre o portal, não há esse gesto, e preencher ou carregar projetos falhava com "Cannot access contents of the page. Extension manifest must request permission to access the respective host." Desde a 1.5.1, `host_permissions` declara `https://portalconsultor.dgbtecnologia.com.br/*`, o mesmo padrão dos content scripts e dos recursos do painel. `manifest.test.cjs` garante que todo padrão usado pela extensão esteja coberto.
+
+## Validação em 04/12/2026 — versão 1.8.0
+
+- Dois testes novos: cálculo de 1 a 3 horas nas duas jornadas, valor fora do intervalo voltando ao turno, e reconhecimento do nome do projeto; preenchimento de um período `17:00–18:00` com o projeto HORAS EXTRAS, sem adicionar outro período. As quatro suítes somam 38 testes, todos passando.
+- Popup executado no Node com APIs simuladas: escolher HORAS EXTRAS mostra o seletor e desativa o turno; o resumo e os horários enviados acompanham a quantidade e a jornada (`18:00–21:00` com 9 h e 3 horas); outro projeto esconde o seletor e volta ao turno.
+- Não houve teste no portal real nesta versão: o navegador do agente estava sem sessão. A escolha de cliente e projeto é a mesma validada no portal na versão 1.4.0.
 
 ## Validação em 04/12/2026 — versão 1.7.0
 

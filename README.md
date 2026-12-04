@@ -2,11 +2,12 @@
 
 Extensão para navegadores Chromium (Manifest V3) que agiliza o lançamento de ordens de serviço no [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders) da DGB Tecnologia. Ela escolhe o projeto e preenche os horários da jornada no cadastro de OS. Você só descreve a atividade e salva.
 
-**Versão atual:** 1.7.0.
+**Versão atual:** 1.8.0.
 
 ## Recursos
 
 - **Horários da jornada:** preenche o dia inteiro em dois períodos ou só a manhã ou só a tarde, nas jornadas de 8 ou 9 horas.
+- **Horas extras:** com o projeto de horas extras, preenche de 1 a 3 horas a partir do fim da jornada.
 - **Projetos:** traz numa única lista os projetos de todos os seus clientes e seleciona o cliente e o projeto escolhidos no formulário.
 - **Painel fixo:** mantém a extensão aberta sobre o portal, sem fechar ao clicar na página, até você desafixá-la.
 - **Gestão de OS até hoje:** faz o filtro **Até** da Gestão de OS usar a data atual em vez do fim do mês.
@@ -52,6 +53,18 @@ Não há etapa de build nem dependências.
 | Só a tarde | 13:00–18:00 | 13:00–17:00 |
 
 No dia inteiro, a extensão cria o segundo período quando necessário e usa o mesmo projeto nos dois. Em meio período, ela preenche só o período 1 e não adiciona outro. Se já houver períodos a mais na tela, ela não mexe neles e avisa no popup.
+
+### Horas extras
+
+Ao escolher o projeto **HORAS EXTRAS** em **Projetos**, aparece o seletor **Horas extras**, de 1 a 3 horas (padrão: 1). A OS recebe um único período, que começa no fim da jornada; a escolha de turno não se aplica e fica desativada.
+
+| Horas extras | Jornada de 8 h | Jornada de 9 h |
+|---|---|---|
+| 1 hora | 17:00–18:00 | 18:00–19:00 |
+| 2 horas | 17:00–19:00 | 18:00–20:00 |
+| 3 horas | 17:00–20:00 | 18:00–21:00 |
+
+A quantidade escolhida fica salva no navegador. O projeto é reconhecido pelo nome (“Horas extras” ou “Hora extra”, com ou sem acento e hífen).
 
 ### Manhã e tarde em projetos diferentes
 

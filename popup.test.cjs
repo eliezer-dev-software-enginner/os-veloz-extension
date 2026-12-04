@@ -225,6 +225,34 @@ test('calcula horarios do dia inteiro, da manha e da tarde', () => {
   assert.deepEqual(json(horariosDaJornada({jornada:'9'})), {1:['08:00','12:00'], 2:['13:00','18:00']});
 });
 
+test('horas extras comecam no fim da jornada e duram de 1 a 3 horas', () => {
+  const {horariosDaJornada, contexto} = criarTela();
+  const json = valor => JSON.parse(JSON.stringify(valor));
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'dia', horasExtras: 1})), {1:['17:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha', horasExtras: 3})), {1:['17:00','20:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'9', periodo:'tarde', horasExtras: 2})), {1:['18:00','20:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha', horasExtras: 4})), {1:['08:00','12:00']},
+    'fora de 1 a 3 vale o turno');
+  for (const nome of ['HORAS EXTRAS', 'Horas extras', 'Hora extra', 'Hora-extra']) {
+    assert.equal(contexto.ehHorasExtras({nome}), true, nome);
+  }
+  for (const nome of ['DEMANDAS INTERNAS', 'HORAS EXTRASORDINARIAS', '']) {
+    assert.equal(contexto.ehHorasExtras({nome}), false, nome);
+  }
+});
+
+test('preenche um periodo de horas extras com o projeto escolhido', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  const horarios = tela.horariosDaJornada({jornada:'8', periodo:'dia', horasExtras: 1});
+  const resultado = await tela.contexto.preencherOrdemServico({jornada:'8', periodo:'dia', intervalo: 50, horarios,
+    selecao: {cliente: 'DGB INTERNO', projeto: 'HORAS EXTRAS'}});
+  assert.equal(resultado.ok, true, resultado.mensagem);
+  assert.match(resultado.mensagem, /Período 1 preenchido \(17:00–18:00\)/);
+  assert.equal(tela.periodos.length, 1);
+  assert.equal(tela.periodos[0].projeto.textContent, 'HORAS EXTRAS');
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['17:00','18:00']);
+});
+
 test('so a manha preenche um periodo sem adicionar o segundo', async () => {
   const tela = criarTela();
   const resultado = await tela.preencher({jornada:'9', periodo:'manha'});

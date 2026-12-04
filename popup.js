@@ -10,8 +10,21 @@ const PERIODOS = {
   tarde: { rotulo: 'tarde', partes: ['tarde'] }
 };
 
+// Horas extras comecam no fim da jornada e duram de 1 a 3 horas, em um periodo.
+const HORAS_EXTRAS = [1, 2, 3];
+
+function ehHorasExtras(projeto) {
+  const nome = String(projeto?.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return /\bHORAS?[ -]EXTRAS?\b/.test(nome);
+}
+
 function horariosDaJornada(configuracao) {
   const fim = configuracao.jornada === '8' ? '17:00' : '18:00';
+  const extras = Number(configuracao.horasExtras);
+  if (HORAS_EXTRAS.includes(extras)) {
+    const termino = `${String(Number(fim.slice(0, 2)) + extras).padStart(2, '0')}:00`;
+    return { 1: [fim, termino] };
+  }
   const faixas = { manha: ['08:00', '12:00'], tarde: ['13:00', fim] };
   const partes = (PERIODOS[configuracao.periodo] || PERIODOS.dia).partes;
   return Object.fromEntries(partes.map((parte, indice) => [indice + 1, faixas[parte]]));
@@ -40,6 +53,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const resumo = document.getElementById('resumo');
   const ateHoje = document.getElementById('ateHoje');
   const confirmarSalvar = document.getElementById('confirmarSalvar');
+  const grupoHorasExtras = document.getElementById('grupoHorasExtras');
+  const horasExtras = document.getElementById('horasExtras');
   const projeto = document.getElementById('projeto');
   const atualizarProjetos = document.getElementById('atualizarProjetos');
   const infoProjetos = document.getElementById('infoProjetos');
@@ -62,8 +77,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     };
   }
 
+  // Com o projeto Horas extras, o turno nao se aplica: vale a quantidade de horas.
+  function horasExtrasEscolhidas() {
+    return ehHorasExtras(projetoEscolhido()) ? Number(horasExtras.value) : 0;
+  }
+
+  function atualizarHorasExtras() {
+    const ativo = horasExtrasEscolhidas() > 0;
+    grupoHorasExtras.hidden = !ativo;
+    periodo.disabled = ativo;
+    atualizarHorario();
+  }
+
   function atualizarHorario() {
-    resumo.replaceChildren(...Object.values(horariosDaJornada(lerFormulario())).flatMap((faixa, indice) => {
+    const horarios = horariosDaJornada({ ...lerFormulario(), horasExtras: horasExtrasEscolhidas() });
+    resumo.replaceChildren(...Object.values(horarios).flatMap((faixa, indice) => {
       const texto = document.createElement('span');
       texto.textContent = faixa.join(' — ');
       if (!indice) return [texto];
@@ -99,6 +127,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function selecionarProjetoDoPeriodo() {
     const id = String(projetoPorPeriodo[periodo.value] || '');
     projeto.value = projetos.some(item => String(item.id) === id) ? id : '';
+    atualizarHorasExtras();
   }
 
   function projetoEscolhido() {
@@ -145,6 +174,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const chaves = await chrome.storage.local.get({ ateHoje: false, confirmarSalvar: false });
     ateHoje.checked = chaves.ateHoje === true;
     confirmarSalvar.checked = chaves.confirmarSalvar === true;
+    const salvas = Number((await chrome.storage.local.get({ horasExtras: 1 })).horasExtras);
+    horasExtras.value = String(HORAS_EXTRAS.includes(salvas) ? salvas : 1);
     intervalo.value = dados.intervalo;
   } catch {
     mensagem('Não foi possível carregar os dados salvos.', 'error');
@@ -198,7 +229,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   atualizarProjetos.addEventListener('click', () => carregarProjetos());
   // Cada turno lembra o ultimo projeto escolhido para ele.
+  horasExtras.addEventListener('change', async () => {
+    atualizarHorario();
+    try {
+      await chrome.storage.local.set({ horasExtras: Number(horasExtras.value) });
+    } catch {
+      mensagem('Não foi possível salvar as horas extras.', 'error');
+    }
+  });
   projeto.addEventListener('change', async () => {
+    atualizarHorasExtras();
     projetoPorPeriodo = { ...projetoPorPeriodo, [periodo.value]: projeto.value };
     try {
       await chrome.storage.local.set({ projetoPorPeriodo });
@@ -261,7 +301,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         target: { tabId: aba.id },
         world: 'MAIN',
         func: preencherOrdemServico,
-        args: [{ ...configuracao, horarios: horariosDaJornada(configuracao), selecao }]
+        args: [{ ...configuracao,
+          horarios: horariosDaJornada({ ...configuracao, horasExtras: horasExtrasEscolhidas() }), selecao }]
       });
       const execucao = execucoes.find(item => item.result?.ok) ||
         execucoes.find(item => item.result?.encontrouTela);

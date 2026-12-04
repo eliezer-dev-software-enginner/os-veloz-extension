@@ -37,6 +37,9 @@ button:disabled { cursor: wait; opacity: .65; }
 
 .projeto-linha { display: grid; grid-template-columns: 1fr 40px; gap: 7px; }
 .icone { font-size: 18px; padding: 0; }
+#grupoHorasExtras { display: flex; flex-direction: column; gap: 7px; }
+#grupoHorasExtras[hidden] { display: none; }
+select:disabled { color: #8a94a6; background: #eef1f6; cursor: not-allowed; }
 .dica { min-height: 14px; color: #69758a; font-size: 11px; }
 
 .opcao { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #dfe5ee; }

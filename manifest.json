@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OS Veloz",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "description": "Escolhe o projeto e preenche os horários do cadastro de OS (dia inteiro, manhã ou tarde); pode filtrar a Gestão de OS até hoje.",
   "permissions": [
     "activeTab",
