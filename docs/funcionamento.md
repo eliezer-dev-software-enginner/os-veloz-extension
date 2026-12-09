@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.8.0
+# Preenchimento dos períodos — versão 1.8.1
 
 ## Escopo
 
@@ -37,6 +37,14 @@ Um popup de ação do navegador fecha quando perde o foco, e isso não pode ser 
 - O arrasto usa eventos de ponteiro na barra, desativa os eventos do iframe durante o movimento e salva `painelPosicao`, ajustada para continuar visível.
 - O preenchimento injeta o script só no documento principal da aba (antes, `allFrames`), porque o formulário não usa iframes e o próprio painel é um iframe da extensão.
 
+## Escolhas iguais em todas as janelas
+
+O popup e cada painel fixo aberto são instâncias independentes de `popup.html`. Até a versão 1.8.0, jornada, turno e intervalo só eram salvos ao clicar em **Preencher períodos** ou **Salvar configuração**, e cada instância lia o armazenamento uma única vez, ao abrir. Um painel aberto com a jornada de 8 horas continuava com ela depois que o popup passava para 9 horas: preencher por ele gerava a tarde até 17:00 e gravava 8 horas de volta, e a próxima abertura do popup também vinha com 8 horas.
+
+Desde a 1.8.1, mudar jornada, turno ou intervalo salva na hora (`salvarEscolhas`), e todas as instâncias escutam `chrome.storage.onChanged` para atualizar jornada, turno, intervalo, horas extras, as chaves de opção, o estado do painel fixo, a lista de projetos e o projeto de cada turno. Valores atribuídos por código não disparam `change`, então uma instância não salva de novo o que recebeu de outra.
+
+O acompanhamento já instalado na página guarda os horários da execução em que foi criado. Depois de mudar a jornada, clique em **Preencher períodos** de novo para aplicá-la ao formulário aberto.
+
 ## Horas extras
 
 `ehHorasExtras` reconhece o projeto pelo nome, sem acentos e sem diferenciar maiúsculas (`HORA(S) EXTRA(S)`, com espaço ou hífen). Com esse projeto escolhido, o popup mostra o seletor `horasExtras` (1 a 3, salvo em `chrome.storage.local`), desativa o turno e passa `horasExtras` para `horariosDaJornada`, que devolve um único período do fim da jornada (`17:00` ou `18:00`) até essa hora mais a quantidade escolhida. O preenchimento segue igual: escolhe cliente e projeto e aplica os horários no período 1, sem adicionar outro.
@@ -52,6 +60,12 @@ Ao salvar uma OS, o portal volta o seletor **Data da OS** para o padrão. Para l
 ## Permissão do portal
 
 `chrome.scripting.executeScript` exige acesso à página. Até a versão 1.5.0, esse acesso vinha só de `activeTab`, concedido quando o popup é aberto pelo ícone da extensão. No painel fixo, que é um iframe sobre o portal, não há esse gesto, e preencher ou carregar projetos falhava com "Cannot access contents of the page. Extension manifest must request permission to access the respective host." Desde a 1.5.1, `host_permissions` declara `https://portalconsultor.dgbtecnologia.com.br/*`, o mesmo padrão dos content scripts e dos recursos do painel. `manifest.test.cjs` garante que todo padrão usado pela extensão esteja coberto.
+
+## Validação em 09/12/2026 — versão 1.8.1
+
+- Defeito relatado pelo usuário: com a jornada de 9 horas, às vezes a OS saía com 8 horas.
+- `popup-ui.test.cjs` executa duas instâncias do popup com o mesmo `chrome.storage.local` e o `onChanged` simulados: mudar a jornada salva na hora; um painel aberto antes passa a mostrar 9 horas, preenche com `13:00–18:00` e não grava 8 horas de volta; turno, intervalo e horas extras também se igualam. Os três testes falham com o `popup.js` da 1.8.0. As cinco suítes somam 41 testes, todos passando.
+- A extensão recarregada no Brave não foi testada pelo agente.
 
 ## Validação em 04/12/2026 — versão 1.8.0
 

@@ -222,10 +222,49 @@ document.addEventListener('DOMContentLoaded', async () => {
   atualizarHorario();
   if (!projetos.length) carregarProjetos(true);
 
-  jornada.addEventListener('change', atualizarHorario);
+  // Jornada, turno e intervalo valem para todas as janelas: o popup e cada painel
+  // fixo aberto. Salvar na hora evita que uma janela aberta antes preencha com a
+  // escolha antiga e a grave de volta.
+  async function salvarEscolhas() {
+    if (!form.reportValidity()) return;
+    try {
+      await chrome.storage.local.set(lerFormulario());
+    } catch {
+      mensagem('Não foi possível salvar a configuração.', 'error');
+    }
+  }
+
+  jornada.addEventListener('change', () => {
+    atualizarHorario();
+    salvarEscolhas();
+  });
   periodo.addEventListener('change', () => {
     atualizarHorario();
     selecionarProjetoDoPeriodo();
+    salvarEscolhas();
+  });
+  intervalo.addEventListener('change', salvarEscolhas);
+
+  // Atualiza esta janela quando outra salvar uma escolha. Valores atribuidos por
+  // codigo nao disparam 'change', entao nao ha eco entre as janelas.
+  chrome.storage.onChanged.addListener((mudancas, area) => {
+    if (area !== 'local') return;
+    const novo = chave => mudancas[chave]?.newValue;
+    if ('jornada' in mudancas && ['8', '9'].includes(novo('jornada'))) jornada.value = novo('jornada');
+    if ('periodo' in mudancas && PERIODOS[novo('periodo')]) periodo.value = novo('periodo');
+    if ('intervalo' in mudancas && novo('intervalo') != null) intervalo.value = novo('intervalo');
+    if ('horasExtras' in mudancas && HORAS_EXTRAS.includes(Number(novo('horasExtras')))) {
+      horasExtras.value = String(novo('horasExtras'));
+    }
+    if ('ateHoje' in mudancas) ateHoje.checked = novo('ateHoje') === true;
+    if ('confirmarSalvar' in mudancas) confirmarSalvar.checked = novo('confirmarSalvar') === true;
+    if ('painelFixo' in mudancas) mostrarFixado(novo('painelFixo') === true);
+    if ('projetos' in mudancas && Array.isArray(novo('projetos'))) {
+      mostrarProjetos(novo('projetos'), novo('projetosAtualizadosEm') ?? mudancas.projetosAtualizadosEm?.newValue);
+    }
+    if ('projetoPorPeriodo' in mudancas) projetoPorPeriodo = novo('projetoPorPeriodo') || {};
+    if (['periodo', 'projetoPorPeriodo', 'projetos'].some(chave => chave in mudancas)) selecionarProjetoDoPeriodo();
+    atualizarHorasExtras();
   });
   atualizarProjetos.addEventListener('click', () => carregarProjetos());
   // Cada turno lembra o ultimo projeto escolhido para ele.
