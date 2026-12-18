@@ -21,6 +21,8 @@ input, select, button { width: 100%; height: 40px; border-radius: 9px; font: inh
 input, select { border: 1px solid #ced6e2; padding: 0 11px; color: #172033; background: #fff; outline: none; }
 input:focus, select:focus { border-color: #316bd6; box-shadow: 0 0 0 3px #316bd61c; }
 .row { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; }
+.row.tres { grid-template-columns: 1fr 1fr 82px; gap: 8px; }
+.row.tres input { padding: 0 8px; }
 .row > div { display: flex; flex-direction: column; gap: 7px; }
 
 .schedule { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 11px 0 4px; padding: 10px; border-radius: 9px; background: #eaf7f1; color: #187453; font-size: 12px; font-weight: 700; }

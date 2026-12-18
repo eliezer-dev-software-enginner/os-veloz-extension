@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const source = readFileSync(`${__dirname}/popup.js`, 'utf8');
-const IDS = ['configuracao', 'jornada', 'periodo', 'intervalo', 'salvar', 'preencher', 'status', 'resumo', 'projeto',
+const IDS = ['configuracao', 'inicio', 'fim', 'periodo', 'intervalo', 'salvar', 'preencher', 'status', 'resumo', 'projeto',
   'atualizarProjetos', 'infoProjetos', 'fixar', 'horasExtras', 'ateHoje', 'confirmarSalvar', 'grupoHorasExtras'];
 
 // chrome.storage.local compartilhado entre janelas, com onChanged como no navegador.
@@ -41,7 +41,8 @@ function elemento(extra = {}) {
 // Abre uma janela do popup (ou do painel fixo) e devolve seus campos e o que ela injetou.
 async function abrirPopup(armazenamento, { painel = false } = {}) {
   const ids = Object.fromEntries(IDS.map(id => [id, elemento()]));
-  ids.jornada.value = '9';
+  ids.inicio.value = '09:00';
+  ids.fim.value = '18:00';
   ids.periodo.value = 'dia';
   ids.horasExtras.value = '1';
   const injetados = [];
@@ -81,28 +82,41 @@ async function abrirPopup(armazenamento, { painel = false } = {}) {
 
 const pausa = () => new Promise(resolve => setTimeout(resolve, 0));
 
-test('mudar a jornada salva na hora, sem precisar preencher', async () => {
-  const armazenamento = criarArmazenamento({ jornada: '8' });
+test('mudar inicio e fim salva na hora, sem precisar preencher', async () => {
+  const armazenamento = criarArmazenamento({});
   const popup = await abrirPopup(armazenamento);
-  await popup.alterar('jornada', '9');
-  assert.equal(armazenamento.dados.jornada, '9');
+  assert.equal(popup.ids.inicio.value, '09:00', 'o expediente padrao comeca as 09:00');
+  await popup.alterar('inicio', '08:30');
+  await popup.alterar('fim', '17:30');
+  assert.equal(armazenamento.dados.inicio, '08:30');
+  assert.equal(armazenamento.dados.fim, '17:30');
+  const reaberto = await abrirPopup(armazenamento);
+  assert.equal(reaberto.ids.inicio.value, '08:30');
+  assert.equal(reaberto.ids.fim.value, '17:30');
 });
 
-test('painel aberto antes acompanha a jornada escolhida no popup', async () => {
-  const armazenamento = criarArmazenamento({ jornada: '8' });
+test('jornada antiga de 8 horas vira fim as 17:00 com inicio as 09:00', async () => {
+  const popup = await abrirPopup(criarArmazenamento({ jornada: '8' }));
+  assert.equal(popup.ids.inicio.value, '09:00');
+  assert.equal(popup.ids.fim.value, '17:00');
+});
+
+test('painel aberto antes acompanha o expediente escolhido no popup', async () => {
+  const armazenamento = criarArmazenamento({ inicio: '08:00', fim: '17:00' });
   const painel = await abrirPopup(armazenamento, { painel: true });
   const popup = await abrirPopup(armazenamento);
-  await popup.alterar('jornada', '9');
+  await popup.alterar('inicio', '09:00');
+  await popup.alterar('fim', '18:00');
   await pausa();
-  assert.equal(painel.ids.jornada.value, '9');
+  assert.equal(painel.ids.inicio.value, '09:00');
+  assert.equal(painel.ids.fim.value, '18:00');
   const enviado = await painel.preencher();
-  assert.equal(enviado.jornada, '9');
-  assert.deepEqual(JSON.parse(JSON.stringify(enviado.horarios)), { 1: ['08:00', '12:00'], 2: ['13:00', '18:00'] });
-  assert.equal(armazenamento.dados.jornada, '9', 'o painel nao grava a jornada antiga de volta');
+  assert.deepEqual(JSON.parse(JSON.stringify(enviado.horarios)), { 1: ['09:00', '12:00'], 2: ['13:00', '18:00'] });
+  assert.equal(armazenamento.dados.inicio, '09:00', 'o painel nao grava o inicio antigo de volta');
 });
 
 test('turno, intervalo e horas extras tambem ficam iguais entre as janelas', async () => {
-  const armazenamento = criarArmazenamento({ jornada: '9', periodo: 'dia', intervalo: 500, horasExtras: 1 });
+  const armazenamento = criarArmazenamento({ inicio: '09:00', fim: '18:00', periodo: 'dia', intervalo: 500, horasExtras: 1 });
   const painel = await abrirPopup(armazenamento, { painel: true });
   const popup = await abrirPopup(armazenamento);
   await popup.alterar('periodo', 'tarde');

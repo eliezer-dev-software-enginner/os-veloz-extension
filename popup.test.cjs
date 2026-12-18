@@ -144,7 +144,7 @@ test('cria dois periodos sem selecionar cliente/projeto nem salvar OS', async ()
   const tela = criarTela();
   assert.equal((await tela.executar({jornada:'9'})).ok, true);
   assert.equal(tela.periodos.length, 2);
-  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00'],['13:00','18:00']]);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00'],['13:00','18:00']]);
   await tela.executar({jornada:'8'});
   assert.equal(tela.clicksAdicionar, 1);
   assert.equal(tela.periodos[1].inputs[1].value, '17:00');
@@ -159,7 +159,7 @@ test('reaplica horarios apos troca de projeto e reset tardio em cada periodo', a
     p.inputs.forEach(i => {i.value = '';});
     tela.mutate(); await wait();
   }
-  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00'],['13:00','17:00']]);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00'],['13:00','17:00']]);
   tela.periodos[1].inputs.forEach(i => {i.value = '';});
   tela.mutate(); await wait();
   assert.equal(tela.periodos[1].inputs[0].value,'13:00');
@@ -191,7 +191,7 @@ test('nao recria periodo removido pela lixeira apos preencher', async () => {
   tela.remover(1); await wait();
   assert.equal(tela.periodos.length, 1);
   assert.equal(tela.clicksAdicionar, 1);
-  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['09:00','12:00']);
 });
 
 test('nao sobrescreve o periodo restante renumerado apos remover o primeiro', async () => {
@@ -204,7 +204,7 @@ test('nao sobrescreve o periodo restante renumerado apos remover o primeiro', as
   tela.periodos[0].inputs.forEach(i => {i.value = '';});
   tela.mutate(); await wait();
   assert.equal(tela.periodos.length, 1);
-  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['09:00','12:00']);
 });
 
 test('nova execucao volta a criar os dois periodos e troca o ouvinte de clique', async () => {
@@ -219,10 +219,24 @@ test('nova execucao volta a criar os dois periodos e troca o ouvinte de clique',
 test('calcula horarios do dia inteiro, da manha e da tarde', () => {
   const {horariosDaJornada} = criarTela();
   const json = valor => JSON.parse(JSON.stringify(valor));
-  assert.deepEqual(json(horariosDaJornada({jornada:'9', periodo:'dia'})), {1:['08:00','12:00'], 2:['13:00','18:00']});
-  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha'})), {1:['08:00','12:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'9', periodo:'dia'})), {1:['09:00','12:00'], 2:['13:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha'})), {1:['09:00','12:00']});
   assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'tarde'})), {1:['13:00','17:00']});
-  assert.deepEqual(json(horariosDaJornada({jornada:'9'})), {1:['08:00','12:00'], 2:['13:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'9'})), {1:['09:00','12:00'], 2:['13:00','18:00']});
+});
+
+test('inicio e fim parametrizados definem manha, tarde e horas extras', () => {
+  const {horariosDaJornada} = criarTela();
+  const json = valor => JSON.parse(JSON.stringify(valor));
+  assert.deepEqual(json(horariosDaJornada({inicio:'08:30', fim:'17:45', periodo:'dia'})),
+    {1:['08:30','12:00'], 2:['13:00','17:45']});
+  assert.deepEqual(json(horariosDaJornada({inicio:'07:00', periodo:'manha'})), {1:['07:00','12:00']});
+  assert.deepEqual(json(horariosDaJornada({fim:'17:30', periodo:'tarde', horasExtras: 2})), {1:['17:30','19:30']});
+  assert.deepEqual(json(horariosDaJornada({fim:'22:30', horasExtras: 3})), {1:['22:30','23:59']}, 'nao passa da meia-noite');
+  // O fim salvo vale mais que a jornada antiga; valores invalidos voltam ao padrao.
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', fim:'18:00', periodo:'tarde'})), {1:['13:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({inicio:'12:30', fim:'12:00', periodo:'dia'})),
+    {1:['09:00','12:00'], 2:['13:00','18:00']});
 });
 
 test('horas extras comecam no fim da jornada e duram de 1 a 3 horas', () => {
@@ -231,7 +245,7 @@ test('horas extras comecam no fim da jornada e duram de 1 a 3 horas', () => {
   assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'dia', horasExtras: 1})), {1:['17:00','18:00']});
   assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha', horasExtras: 3})), {1:['17:00','20:00']});
   assert.deepEqual(json(horariosDaJornada({jornada:'9', periodo:'tarde', horasExtras: 2})), {1:['18:00','20:00']});
-  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha', horasExtras: 4})), {1:['08:00','12:00']},
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha', horasExtras: 4})), {1:['09:00','12:00']},
     'fora de 1 a 3 vale o turno');
   for (const nome of ['HORAS EXTRAS', 'Horas extras', 'Hora extra', 'Hora-extra']) {
     assert.equal(contexto.ehHorasExtras({nome}), true, nome);
@@ -257,9 +271,9 @@ test('so a manha preenche um periodo sem adicionar o segundo', async () => {
   const tela = criarTela();
   const resultado = await tela.preencher({jornada:'9', periodo:'manha'});
   assert.equal(resultado.ok, true);
-  assert.match(resultado.mensagem, /Período 1 preenchido \(08:00–12:00\)/);
+  assert.match(resultado.mensagem, /Período 1 preenchido \(09:00–12:00\)/);
   assert.equal(tela.clicksAdicionar, 0);
-  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00']]);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00']]);
   tela.mutate(); await wait();
   assert.equal(tela.periodos.length, 1);
 });
@@ -308,7 +322,7 @@ test('escolhe cliente e projeto antes de preencher so a manha', async () => {
   assert.equal(tela.cliente.textContent, 'DGB INTERNO');
   assert.equal(tela.periodos.length, 1);
   assert.equal(tela.periodos[0].projeto.textContent, 'HORAS EXTRAS');
-  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['09:00','12:00']);
 });
 
 test('troca de cliente na tarde recria o periodo e escolhe o novo projeto', async () => {
@@ -328,7 +342,7 @@ test('dia inteiro usa o mesmo projeto nos dois periodos', async () => {
     selecao: {cliente: 'HUGHES TELECOMUNICACOES DO BRASIL LTDA', projeto: 'FLU004 - IPASS'}});
   assert.equal(resultado.ok, true, resultado.mensagem);
   assert.deepEqual(tela.periodos.map(p => p.projeto.textContent), ['FLU004 - IPASS', 'FLU004 - IPASS']);
-  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00'],['13:00','18:00']]);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00'],['13:00','18:00']]);
 });
 
 test('projeto indisponivel para o cliente interrompe sem preencher e fecha a lista', async () => {

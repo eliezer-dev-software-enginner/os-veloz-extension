@@ -1,5 +1,7 @@
+// Inicio e fim do expediente sao escolhidos pelo usuario e ficam salvos.
 const DEFAULTS = {
-  jornada: '9',
+  inicio: '09:00',
+  fim: '18:00',
   periodo: 'dia',
   intervalo: 500
 };
@@ -18,14 +20,39 @@ function ehHorasExtras(projeto) {
   return /\bHORAS?[ -]EXTRAS?\b/.test(nome);
 }
 
+// O almoco e fixo: a manha termina as 12:00 e a tarde comeca as 13:00.
+const ALMOCO = ['12:00', '13:00'];
+
+function ehHorario(valor) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(valor || ''));
+}
+
+function emMinutos(horario) {
+  return Number(horario.slice(0, 2)) * 60 + Number(horario.slice(3, 5));
+}
+
+function deMinutos(minutos) {
+  const limitado = Math.min(minutos, 23 * 60 + 59);
+  return `${String(Math.floor(limitado / 60)).padStart(2, '0')}:${String(limitado % 60).padStart(2, '0')}`;
+}
+
+// Inicio antes do almoco e fim depois dele; fora disso, valem os padroes.
+// A chave antiga "jornada" ('8' ou '9') so define o fim quando nao ha um salvo.
+function expediente(configuracao) {
+  const inicio = ehHorario(configuracao.inicio) && configuracao.inicio < ALMOCO[0]
+    ? configuracao.inicio : DEFAULTS.inicio;
+  const fimAntigo = configuracao.jornada === '8' ? '17:00' : DEFAULTS.fim;
+  const fim = ehHorario(configuracao.fim) && configuracao.fim > ALMOCO[1] ? configuracao.fim : fimAntigo;
+  return { inicio, fim };
+}
+
 function horariosDaJornada(configuracao) {
-  const fim = configuracao.jornada === '8' ? '17:00' : '18:00';
+  const { inicio, fim } = expediente(configuracao);
   const extras = Number(configuracao.horasExtras);
   if (HORAS_EXTRAS.includes(extras)) {
-    const termino = `${String(Number(fim.slice(0, 2)) + extras).padStart(2, '0')}:00`;
-    return { 1: [fim, termino] };
+    return { 1: [fim, deMinutos(emMinutos(fim) + extras * 60)] };
   }
-  const faixas = { manha: ['08:00', '12:00'], tarde: ['13:00', fim] };
+  const faixas = { manha: [inicio, ALMOCO[0]], tarde: [ALMOCO[1], fim] };
   const partes = (PERIODOS[configuracao.periodo] || PERIODOS.dia).partes;
   return Object.fromEntries(partes.map((parte, indice) => [indice + 1, faixas[parte]]));
 }
@@ -44,7 +71,8 @@ function agruparProjetos(projetos) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   const form = document.getElementById('configuracao');
-  const jornada = document.getElementById('jornada');
+  const inicio = document.getElementById('inicio');
+  const fim = document.getElementById('fim');
   const periodo = document.getElementById('periodo');
   const intervalo = document.getElementById('intervalo');
   const salvar = document.getElementById('salvar');
@@ -71,7 +99,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function lerFormulario() {
     return {
-      jornada: jornada.value,
+      inicio: inicio.value,
+      fim: fim.value,
       periodo: periodo.value,
       intervalo: Number(intervalo.value)
     };
@@ -168,8 +197,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const salvos = await chrome.storage.local.get({ projetos: [], projetosAtualizadosEm: 0, projetoPorPeriodo: {} });
     projetoPorPeriodo = salvos.projetoPorPeriodo || {};
     mostrarProjetos(Array.isArray(salvos.projetos) ? salvos.projetos : [], salvos.projetosAtualizadosEm);
-    const dados = await chrome.storage.local.get(DEFAULTS);
-    jornada.value = dados.jornada;
+    const dados = await chrome.storage.local.get({ ...DEFAULTS, inicio: '', fim: '', jornada: '' });
+    Object.assign(dados, expediente(dados));
+    inicio.value = dados.inicio;
+    fim.value = dados.fim;
     periodo.value = PERIODOS[dados.periodo] ? dados.periodo : DEFAULTS.periodo;
     const chaves = await chrome.storage.local.get({ ateHoje: false, confirmarSalvar: false });
     ateHoje.checked = chaves.ateHoje === true;
@@ -222,7 +253,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   atualizarHorario();
   if (!projetos.length) carregarProjetos(true);
 
-  // Jornada, turno e intervalo valem para todas as janelas: o popup e cada painel
+  // Inicio, fim, turno e intervalo valem para todas as janelas: o popup e cada painel
   // fixo aberto. Salvar na hora evita que uma janela aberta antes preencha com a
   // escolha antiga e a grave de volta.
   async function salvarEscolhas() {
@@ -234,10 +265,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  jornada.addEventListener('change', () => {
-    atualizarHorario();
-    salvarEscolhas();
-  });
+  for (const campo of [inicio, fim]) {
+    campo.addEventListener('change', () => {
+      atualizarHorario();
+      salvarEscolhas();
+    });
+  }
   periodo.addEventListener('change', () => {
     atualizarHorario();
     selecionarProjetoDoPeriodo();
@@ -250,7 +283,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   chrome.storage.onChanged.addListener((mudancas, area) => {
     if (area !== 'local') return;
     const novo = chave => mudancas[chave]?.newValue;
-    if ('jornada' in mudancas && ['8', '9'].includes(novo('jornada'))) jornada.value = novo('jornada');
+    if ('inicio' in mudancas && ehHorario(novo('inicio'))) inicio.value = novo('inicio');
+    if ('fim' in mudancas && ehHorario(novo('fim'))) fim.value = novo('fim');
     if ('periodo' in mudancas && PERIODOS[novo('periodo')]) periodo.value = novo('periodo');
     if ('intervalo' in mudancas && novo('intervalo') != null) intervalo.value = novo('intervalo');
     if ('horasExtras' in mudancas && HORAS_EXTRAS.includes(Number(novo('horasExtras')))) {
@@ -465,7 +499,8 @@ async function preencherOrdemServico(configuracao) {
 
   // Os horarios chegam calculados pelo popup; os padroes cobrem chamadas antigas.
   const horarios = configuracao.horarios ||
-    { 1: ['08:00', '12:00'], 2: ['13:00', configuracao.jornada === '8' ? '17:00' : '18:00'] };
+    { 1: [configuracao.inicio || '09:00', '12:00'],
+      2: ['13:00', configuracao.fim || (configuracao.jornada === '8' ? '17:00' : '18:00')] };
   const quantidade = Object.keys(horarios).length;
 
   let periodos = getPeriodCards();

@@ -2,11 +2,11 @@
 
 Extensão para navegadores Chromium (Manifest V3) que agiliza o lançamento de ordens de serviço no [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders) da DGB Tecnologia. Ela escolhe o projeto e preenche os horários da jornada no cadastro de OS. Você só descreve a atividade e salva.
 
-**Versão atual:** 1.8.1.
+**Versão atual:** 1.9.0.
 
 ## Recursos
 
-- **Horários da jornada:** preenche o dia inteiro em dois períodos ou só a manhã ou só a tarde, nas jornadas de 8 ou 9 horas.
+- **Horários da jornada:** preenche o dia inteiro em dois períodos ou só a manhã ou só a tarde, com início e fim do expediente configuráveis (padrão 09:00–18:00).
 - **Horas extras:** com o projeto de horas extras, preenche de 1 a 3 horas a partir do fim da jornada.
 - **Projetos:** traz numa única lista os projetos de todos os seus clientes e seleciona o cliente e o projeto escolhidos no formulário.
 - **Painel fixo:** mantém a extensão aberta sobre o portal, sem fechar ao clicar na página, até você desafixá-la.
@@ -40,25 +40,29 @@ Não há etapa de build nem dependências.
 
 1. Abra o cadastro de OS no portal.
 2. Abra a extensão e escolha:
-   - **Jornada:** 9 ou 8 horas.
+   - **Início** e **Fim:** horário de entrada e de saída (padrão 09:00 e 18:00). Ficam salvos no navegador.
    - **O que lançar nesta OS:** **Dia inteiro**, **Só a manhã** ou **Só a tarde**.
    - **Projetos:** o projeto da OS, ou **Nenhum (escolher no portal)**.
 3. Clique em **Preencher períodos**. A extensão seleciona o cliente e o projeto e preenche os horários.
 4. Descreva a atividade, confira os dados e salve a OS no portal.
 
-| Turno | Jornada de 9 h | Jornada de 8 h |
+O almoço é fixo, de 12:00 às 13:00: a manhã vai do **Início** até 12:00 e a tarde, de 13:00 até o **Fim**. Por isso o início precisa ser antes de 12:00 e o fim, depois de 13:00.
+
+| Turno | Padrão (09:00–18:00) | Exemplo: 08:30–17:30 |
 |---|---|---|
-| Dia inteiro | 08:00–12:00 e 13:00–18:00 | 08:00–12:00 e 13:00–17:00 |
-| Só a manhã | 08:00–12:00 | 08:00–12:00 |
-| Só a tarde | 13:00–18:00 | 13:00–17:00 |
+| Dia inteiro | 09:00–12:00 e 13:00–18:00 | 08:30–12:00 e 13:00–17:30 |
+| Só a manhã | 09:00–12:00 | 08:30–12:00 |
+| Só a tarde | 13:00–18:00 | 13:00–17:30 |
+
+Quem usava a jornada de 8 horas da versão anterior passa a ter o fim às 17:00, e todos começam às 09:00. Ajuste os campos se precisar.
 
 No dia inteiro, a extensão cria o segundo período quando necessário e usa o mesmo projeto nos dois. Em meio período, ela preenche só o período 1 e não adiciona outro. Se já houver períodos a mais na tela, ela não mexe neles e avisa no popup.
 
 ### Horas extras
 
-Ao escolher o projeto **HORAS EXTRAS** em **Projetos**, aparece o seletor **Horas extras**, de 1 a 3 horas (padrão: 1). A OS recebe um único período, que começa no fim da jornada; a escolha de turno não se aplica e fica desativada.
+Ao escolher o projeto **HORAS EXTRAS** em **Projetos**, aparece o seletor **Horas extras**, de 1 a 3 horas (padrão: 1). A OS recebe um único período, que começa no **Fim** do expediente; a escolha de turno não se aplica e fica desativada.
 
-| Horas extras | Jornada de 8 h | Jornada de 9 h |
+| Horas extras | Fim às 17:00 | Fim às 18:00 |
 |---|---|---|
 | 1 hora | 17:00–18:00 | 18:00–19:00 |
 | 2 horas | 17:00–19:00 | 18:00–20:00 |
@@ -120,7 +124,7 @@ Ao salvar, o portal às vezes mostra um aviso com o botão **Salvar mesmo assim*
 - **Data da OS:** a data selecionada ao salvar é restaurada se o portal a trocar nos 15 segundos seguintes. Uma troca feita por você em outro momento não é desfeita.
 - **Recarregar a página:** encerra o acompanhamento. Clique em **Preencher períodos** de novo.
 
-Jornada, turno e intervalo são salvos assim que você os muda, e o popup e todos os painéis fixos abertos passam a mostrar a mesma escolha. **Salvar configuração** continua disponível e não altera o portal.
+Início, fim, turno e intervalo são salvos assim que você os muda, e o popup e todos os painéis fixos abertos passam a mostrar a mesma escolha. **Salvar configuração** continua disponível e não altera o portal.
 
 ## Privacidade
 

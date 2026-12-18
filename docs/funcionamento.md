@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.8.1
+# Preenchimento dos períodos — versão 1.9.0
 
 ## Escopo
 
@@ -12,13 +12,13 @@ Ao preencher com um projeto, `preencherOrdemServico` recebe `selecao: {cliente, 
 
 ## Fluxo
 
-O popup persiste jornada, turno (`periodo`: `dia`, `manha` ou `tarde`) e intervalo, calcula os horários com `horariosDaJornada` e injeta `preencherOrdemServico` no frame com o formulário, passando esses horários em `configuracao.horarios`. No dia inteiro, o script identifica os cartões numerados 1 e 2 e cria o segundo se necessário; em meio período, usa só o cartão 1 com `08:00–12:00` ou `13:00–fim da jornada` e nunca aciona **Adicionar Período**. Em seguida, ele e preenche os inputs de horário com o setter nativo e eventos input/change, compatíveis com os campos controlados pelo portal.
+O popup persiste início e fim do expediente (`inicio`/`fim`, `HH:MM`), turno (`periodo`: `dia`, `manha` ou `tarde`) e intervalo, calcula os horários com `horariosDaJornada` e injeta `preencherOrdemServico` no frame com o formulário, passando esses horários em `configuracao.horarios`. No dia inteiro, o script identifica os cartões numerados 1 e 2 e cria o segundo se necessário; em meio período, usa só o cartão 1 com `início–12:00` ou `13:00–fim` e nunca aciona **Adicionar Período**. Em seguida, ele e preenche os inputs de horário com o setter nativo e eventos input/change, compatíveis com os campos controlados pelo portal.
 
 Um MutationObserver acompanha a página após fechar o popup. Alterações no texto do projeto, substituição do cartão e resets de campos vazios provocam o preenchimento após o intervalo configurado. A escrita só ocorre quando o valor difere do esperado, evitando ciclos do próprio observer. Outros campos e períodos além dos do turno não são alterados; em meio período, o popup avisa quantos períodos excedentes existem. Sem `configuracao.horarios`, o script usa o dia inteiro, como nas versões anteriores.
 
 Um ouvinte de clique em fase de captura identifica o botão da lixeira (ícone `svg` com `trash` na classe) dentro de um cartão de período. Depois desse clique, a recriação automática do segundo período é desativada, porque uma remoção feita pelo usuário não pode ser distinguida, pelo DOM, do reset causado pela troca de cliente. Na atualização seguinte, os projetos acompanhados são reassociados aos cartões restantes sem escrever horários; assim, a renumeração do período que sobrou não é tratada como troca de projeto. Até a versão 1.1.0, o período removido voltava após o intervalo e o restante podia receber os horários do período 1.
 
-Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes de instalar outro. Recarregar a página encerra o acompanhamento. Ao mudar a jornada no popup, execute Preencher períodos para aplicá-la à página.
+Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes de instalar outro. Recarregar a página encerra o acompanhamento. Ao mudar o início ou o fim no popup, execute Preencher períodos para aplicá-la à página.
 
 ## Gestão de OS até hoje
 
@@ -47,7 +47,7 @@ O acompanhamento já instalado na página guarda os horários da execução em q
 
 ## Horas extras
 
-`ehHorasExtras` reconhece o projeto pelo nome, sem acentos e sem diferenciar maiúsculas (`HORA(S) EXTRA(S)`, com espaço ou hífen). Com esse projeto escolhido, o popup mostra o seletor `horasExtras` (1 a 3, salvo em `chrome.storage.local`), desativa o turno e passa `horasExtras` para `horariosDaJornada`, que devolve um único período do fim da jornada (`17:00` ou `18:00`) até essa hora mais a quantidade escolhida. O preenchimento segue igual: escolhe cliente e projeto e aplica os horários no período 1, sem adicionar outro.
+`ehHorasExtras` reconhece o projeto pelo nome, sem acentos e sem diferenciar maiúsculas (`HORA(S) EXTRA(S)`, com espaço ou hífen). Com esse projeto escolhido, o popup mostra o seletor `horasExtras` (1 a 3, salvo em `chrome.storage.local`), desativa o turno e passa `horasExtras` para `horariosDaJornada`, que devolve um único período do `fim` configurado até essa hora mais a quantidade escolhida. O preenchimento segue igual: escolhe cliente e projeto e aplica os horários no período 1, sem adicionar outro.
 
 ## Confirmação de “Salvar mesmo assim”
 
@@ -60,6 +60,14 @@ Ao salvar uma OS, o portal volta o seletor **Data da OS** para o padrão. Para l
 ## Permissão do portal
 
 `chrome.scripting.executeScript` exige acesso à página. Até a versão 1.5.0, esse acesso vinha só de `activeTab`, concedido quando o popup é aberto pelo ícone da extensão. No painel fixo, que é um iframe sobre o portal, não há esse gesto, e preencher ou carregar projetos falhava com "Cannot access contents of the page. Extension manifest must request permission to access the respective host." Desde a 1.5.1, `host_permissions` declara `https://portalconsultor.dgbtecnologia.com.br/*`, o mesmo padrão dos content scripts e dos recursos do painel. `manifest.test.cjs` garante que todo padrão usado pela extensão esteja coberto.
+
+## Início e fim configuráveis — versão 1.9.0
+
+Com a mudança da carga horária para começar às 09:00, o seletor de jornada (8 ou 9 horas, sempre a partir das 08:00) deu lugar a dois campos `type="time"`, **Início** e **Fim**, salvos em `chrome.storage.local` nas chaves `inicio` e `fim` (padrão `09:00` e `18:00`) assim que mudam, e sincronizados entre popup e painéis por `onChanged`, como o turno.
+
+`expediente` valida os valores: o início precisa ser antes de 12:00 e o fim depois de 13:00, porque o almoço (`ALMOCO`) continua fixo; fora disso, valem os padrões. Os campos têm `max="11:59"` e `min="13:01"`, e `reportValidity` impede salvar ou preencher com valores fora da faixa. Sem `fim` salvo, a chave antiga `jornada: '8'` vira fim às 17:00, para não estender o dia de quem usava 8 horas; o início passa a 09:00 para todos. As horas extras somam minutos ao fim (`17:30` + 2 h = `19:30`) e param em `23:59`.
+
+`popup.test.cjs` cobre início e fim arbitrários, a precedência do `fim` sobre a `jornada` antiga, valores inválidos e o limite de 23:59; `popup-ui.test.cjs` cobre salvar na hora e reabrir com os valores salvos, a migração da jornada de 8 horas e a sincronização com um painel aberto antes. As cinco suítes somam 43 testes, todos passando. A extensão ainda não foi carregada no navegador nesta versão.
 
 ## Validação em 09/12/2026 — versão 1.8.1
 
