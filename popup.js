@@ -1,5 +1,7 @@
+// Inicio e fim do expediente sao escolhidos pelo usuario e ficam salvos.
 const DEFAULTS = {
-  jornada: '9',
+  inicio: '09:00',
+  fim: '18:00',
   periodo: 'dia',
   intervalo: 500
 };
@@ -10,9 +12,47 @@ const PERIODOS = {
   tarde: { rotulo: 'tarde', partes: ['tarde'] }
 };
 
+// Horas extras comecam no fim da jornada e duram de 1 a 3 horas, em um periodo.
+const HORAS_EXTRAS = [1, 2, 3];
+
+function ehHorasExtras(projeto) {
+  const nome = String(projeto?.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  return /\bHORAS?[ -]EXTRAS?\b/.test(nome);
+}
+
+// O almoco e fixo: a manha termina as 12:00 e a tarde comeca as 13:00.
+const ALMOCO = ['12:00', '13:00'];
+
+function ehHorario(valor) {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(String(valor || ''));
+}
+
+function emMinutos(horario) {
+  return Number(horario.slice(0, 2)) * 60 + Number(horario.slice(3, 5));
+}
+
+function deMinutos(minutos) {
+  const limitado = Math.min(minutos, 23 * 60 + 59);
+  return `${String(Math.floor(limitado / 60)).padStart(2, '0')}:${String(limitado % 60).padStart(2, '0')}`;
+}
+
+// Inicio antes do almoco e fim depois dele; fora disso, valem os padroes.
+// A chave antiga "jornada" ('8' ou '9') so define o fim quando nao ha um salvo.
+function expediente(configuracao) {
+  const inicio = ehHorario(configuracao.inicio) && configuracao.inicio < ALMOCO[0]
+    ? configuracao.inicio : DEFAULTS.inicio;
+  const fimAntigo = configuracao.jornada === '8' ? '17:00' : DEFAULTS.fim;
+  const fim = ehHorario(configuracao.fim) && configuracao.fim > ALMOCO[1] ? configuracao.fim : fimAntigo;
+  return { inicio, fim };
+}
+
 function horariosDaJornada(configuracao) {
-  const fim = configuracao.jornada === '8' ? '17:00' : '18:00';
-  const faixas = { manha: ['08:00', '12:00'], tarde: ['13:00', fim] };
+  const { inicio, fim } = expediente(configuracao);
+  const extras = Number(configuracao.horasExtras);
+  if (HORAS_EXTRAS.includes(extras)) {
+    return { 1: [fim, deMinutos(emMinutos(fim) + extras * 60)] };
+  }
+  const faixas = { manha: [inicio, ALMOCO[0]], tarde: [ALMOCO[1], fim] };
   const partes = (PERIODOS[configuracao.periodo] || PERIODOS.dia).partes;
   return Object.fromEntries(partes.map((parte, indice) => [indice + 1, faixas[parte]]));
 }
@@ -31,7 +71,8 @@ function agruparProjetos(projetos) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   const form = document.getElementById('configuracao');
-  const jornada = document.getElementById('jornada');
+  const inicio = document.getElementById('inicio');
+  const fim = document.getElementById('fim');
   const periodo = document.getElementById('periodo');
   const intervalo = document.getElementById('intervalo');
   const salvar = document.getElementById('salvar');
@@ -39,6 +80,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const status = document.getElementById('status');
   const resumo = document.getElementById('resumo');
   const ateHoje = document.getElementById('ateHoje');
+  const confirmarSalvar = document.getElementById('confirmarSalvar');
+  const grupoHorasExtras = document.getElementById('grupoHorasExtras');
+  const horasExtras = document.getElementById('horasExtras');
   const projeto = document.getElementById('projeto');
   const atualizarProjetos = document.getElementById('atualizarProjetos');
   const infoProjetos = document.getElementById('infoProjetos');
@@ -55,14 +99,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function lerFormulario() {
     return {
-      jornada: jornada.value,
+      inicio: inicio.value,
+      fim: fim.value,
       periodo: periodo.value,
       intervalo: Number(intervalo.value)
     };
   }
 
+  // Com o projeto Horas extras, o turno nao se aplica: vale a quantidade de horas.
+  function horasExtrasEscolhidas() {
+    return ehHorasExtras(projetoEscolhido()) ? Number(horasExtras.value) : 0;
+  }
+
+  function atualizarHorasExtras() {
+    const ativo = horasExtrasEscolhidas() > 0;
+    grupoHorasExtras.hidden = !ativo;
+    periodo.disabled = ativo;
+    atualizarHorario();
+  }
+
   function atualizarHorario() {
-    resumo.replaceChildren(...Object.values(horariosDaJornada(lerFormulario())).flatMap((faixa, indice) => {
+    const horarios = horariosDaJornada({ ...lerFormulario(), horasExtras: horasExtrasEscolhidas() });
+    resumo.replaceChildren(...Object.values(horarios).flatMap((faixa, indice) => {
       const texto = document.createElement('span');
       texto.textContent = faixa.join(' — ');
       if (!indice) return [texto];
@@ -98,6 +156,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   function selecionarProjetoDoPeriodo() {
     const id = String(projetoPorPeriodo[periodo.value] || '');
     projeto.value = projetos.some(item => String(item.id) === id) ? id : '';
+    atualizarHorasExtras();
   }
 
   function projetoEscolhido() {
@@ -138,10 +197,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const salvos = await chrome.storage.local.get({ projetos: [], projetosAtualizadosEm: 0, projetoPorPeriodo: {} });
     projetoPorPeriodo = salvos.projetoPorPeriodo || {};
     mostrarProjetos(Array.isArray(salvos.projetos) ? salvos.projetos : [], salvos.projetosAtualizadosEm);
-    const dados = await chrome.storage.local.get(DEFAULTS);
-    jornada.value = dados.jornada;
+    const dados = await chrome.storage.local.get({ ...DEFAULTS, inicio: '', fim: '', jornada: '' });
+    Object.assign(dados, expediente(dados));
+    inicio.value = dados.inicio;
+    fim.value = dados.fim;
     periodo.value = PERIODOS[dados.periodo] ? dados.periodo : DEFAULTS.periodo;
-    ateHoje.checked = (await chrome.storage.local.get({ ateHoje: false })).ateHoje === true;
+    const chaves = await chrome.storage.local.get({ ateHoje: false, confirmarSalvar: false });
+    ateHoje.checked = chaves.ateHoje === true;
+    confirmarSalvar.checked = chaves.confirmarSalvar === true;
+    const salvas = Number((await chrome.storage.local.get({ horasExtras: 1 })).horasExtras);
+    horasExtras.value = String(HORAS_EXTRAS.includes(salvas) ? salvas : 1);
     intervalo.value = dados.intervalo;
   } catch {
     mensagem('Não foi possível carregar os dados salvos.', 'error');
@@ -188,14 +253,65 @@ document.addEventListener('DOMContentLoaded', async () => {
   atualizarHorario();
   if (!projetos.length) carregarProjetos(true);
 
-  jornada.addEventListener('change', atualizarHorario);
+  // Inicio, fim, turno e intervalo valem para todas as janelas: o popup e cada painel
+  // fixo aberto. Salvar na hora evita que uma janela aberta antes preencha com a
+  // escolha antiga e a grave de volta.
+  async function salvarEscolhas() {
+    if (!form.reportValidity()) return;
+    try {
+      await chrome.storage.local.set(lerFormulario());
+    } catch {
+      mensagem('Não foi possível salvar a configuração.', 'error');
+    }
+  }
+
+  for (const campo of [inicio, fim]) {
+    campo.addEventListener('change', () => {
+      atualizarHorario();
+      salvarEscolhas();
+    });
+  }
   periodo.addEventListener('change', () => {
     atualizarHorario();
     selecionarProjetoDoPeriodo();
+    salvarEscolhas();
+  });
+  intervalo.addEventListener('change', salvarEscolhas);
+
+  // Atualiza esta janela quando outra salvar uma escolha. Valores atribuidos por
+  // codigo nao disparam 'change', entao nao ha eco entre as janelas.
+  chrome.storage.onChanged.addListener((mudancas, area) => {
+    if (area !== 'local') return;
+    const novo = chave => mudancas[chave]?.newValue;
+    if ('inicio' in mudancas && ehHorario(novo('inicio'))) inicio.value = novo('inicio');
+    if ('fim' in mudancas && ehHorario(novo('fim'))) fim.value = novo('fim');
+    if ('periodo' in mudancas && PERIODOS[novo('periodo')]) periodo.value = novo('periodo');
+    if ('intervalo' in mudancas && novo('intervalo') != null) intervalo.value = novo('intervalo');
+    if ('horasExtras' in mudancas && HORAS_EXTRAS.includes(Number(novo('horasExtras')))) {
+      horasExtras.value = String(novo('horasExtras'));
+    }
+    if ('ateHoje' in mudancas) ateHoje.checked = novo('ateHoje') === true;
+    if ('confirmarSalvar' in mudancas) confirmarSalvar.checked = novo('confirmarSalvar') === true;
+    if ('painelFixo' in mudancas) mostrarFixado(novo('painelFixo') === true);
+    if ('projetos' in mudancas && Array.isArray(novo('projetos'))) {
+      mostrarProjetos(novo('projetos'), novo('projetosAtualizadosEm') ?? mudancas.projetosAtualizadosEm?.newValue);
+    }
+    if ('projetoPorPeriodo' in mudancas) projetoPorPeriodo = novo('projetoPorPeriodo') || {};
+    if (['periodo', 'projetoPorPeriodo', 'projetos'].some(chave => chave in mudancas)) selecionarProjetoDoPeriodo();
+    atualizarHorasExtras();
   });
   atualizarProjetos.addEventListener('click', () => carregarProjetos());
   // Cada turno lembra o ultimo projeto escolhido para ele.
+  horasExtras.addEventListener('change', async () => {
+    atualizarHorario();
+    try {
+      await chrome.storage.local.set({ horasExtras: Number(horasExtras.value) });
+    } catch {
+      mensagem('Não foi possível salvar as horas extras.', 'error');
+    }
+  });
   projeto.addEventListener('change', async () => {
+    atualizarHorasExtras();
     projetoPorPeriodo = { ...projetoPorPeriodo, [periodo.value]: projeto.value };
     try {
       await chrome.storage.local.set({ projetoPorPeriodo });
@@ -213,6 +329,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         : 'Gestão de OS: o filtro “Até” volta ao padrão do portal na próxima abertura.', 'success');
     } catch {
       ateHoje.checked = !ateHoje.checked;
+      mensagem('Não foi possível salvar a opção.', 'error');
+    }
+  });
+
+  // Também é salva ao alternar; o content script do portal reage na hora.
+  confirmarSalvar.addEventListener('change', async () => {
+    try {
+      await chrome.storage.local.set({ confirmarSalvar: confirmarSalvar.checked });
+      mensagem(confirmarSalvar.checked
+        ? 'O aviso “Salvar mesmo assim” será confirmado após o seu Salvar.'
+        : 'O aviso “Salvar mesmo assim” voltará a esperar o seu clique.', 'success');
+    } catch {
+      confirmarSalvar.checked = !confirmarSalvar.checked;
       mensagem('Não foi possível salvar a opção.', 'error');
     }
   });
@@ -245,7 +374,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         target: { tabId: aba.id },
         world: 'MAIN',
         func: preencherOrdemServico,
-        args: [{ ...configuracao, horarios: horariosDaJornada(configuracao), selecao }]
+        args: [{ ...configuracao,
+          horarios: horariosDaJornada({ ...configuracao, horasExtras: horasExtrasEscolhidas() }), selecao }]
       });
       const execucao = execucoes.find(item => item.result?.ok) ||
         execucoes.find(item => item.result?.encontrouTela);
@@ -369,7 +499,8 @@ async function preencherOrdemServico(configuracao) {
 
   // Os horarios chegam calculados pelo popup; os padroes cobrem chamadas antigas.
   const horarios = configuracao.horarios ||
-    { 1: ['08:00', '12:00'], 2: ['13:00', configuracao.jornada === '8' ? '17:00' : '18:00'] };
+    { 1: [configuracao.inicio || '09:00', '12:00'],
+      2: ['13:00', configuracao.fim || (configuracao.jornada === '8' ? '17:00' : '18:00')] };
   const quantidade = Object.keys(horarios).length;
 
   let periodos = getPeriodCards();
@@ -408,6 +539,47 @@ async function preencherOrdemServico(configuracao) {
   // recria-lo e nao trata a renumeracao dos cards restantes como troca de projeto.
   let removeuPeriodo = false;
   let rebasear = false;
+  // Ao salvar, o portal pode voltar a Data da OS para o padrao. A data escolhida
+  // no envio (por exemplo, Ontem) e selecionada de novo para a proxima OS.
+  const ESPERA_RESTAURAR_DATA = 15000;
+  let dataParaRestaurar = null;
+  let restaurandoData = false;
+
+  function campoData() {
+    const label = [...document.querySelectorAll('label')]
+      .find(item => item.textContent.trim().startsWith('Data da OS'));
+    const area = label?.parentElement;
+    return {
+      botao: area?.querySelector('button[role="combobox"]') || null,
+      select: area?.querySelector('select') || null
+    };
+  }
+
+  function registrarEnvio() {
+    const { botao, select } = campoData();
+    if (!botao || !select?.value) return;
+    dataParaRestaurar = { valor: select.value, ate: Date.now() + ESPERA_RESTAURAR_DATA };
+  }
+
+  async function restaurarData() {
+    if (!dataParaRestaurar || restaurandoData) return;
+    if (Date.now() > dataParaRestaurar.ate) {
+      dataParaRestaurar = null;
+      return;
+    }
+    const { botao, select } = campoData();
+    // Enquanto a data nao muda, o envio pode ainda estar em andamento.
+    if (!botao || !select || select.value === dataParaRestaurar.valor) return;
+    const opcao = [...select.options].find(item => item.value === dataParaRestaurar.valor);
+    dataParaRestaurar = null;
+    if (!opcao) return;
+    restaurandoData = true;
+    try {
+      await escolher(botao, opcao.textContent.trim());
+    } finally {
+      restaurandoData = false;
+    }
+  }
 
   function preencherHorarios(forcar = false) {
     if (rebasear) {
@@ -441,6 +613,7 @@ async function preencherOrdemServico(configuracao) {
     timer = setTimeout(() => {
       timer = null;
       preencherHorarios();
+      restaurarData();
     }, intervalo);
   }
 
@@ -458,10 +631,12 @@ async function preencherOrdemServico(configuracao) {
     attributes: true, attributeFilter: ['value']
   });
   document.addEventListener('click', registrarRemocao, true);
+  document.addEventListener('submit', registrarEnvio, true);
   window[chave] = () => {
     observer.disconnect();
     clearTimeout(timer);
     document.removeEventListener('click', registrarRemocao, true);
+    document.removeEventListener('submit', registrarEnvio, true);
   };
   preencherHorarios(true);
   await pausa(intervalo);

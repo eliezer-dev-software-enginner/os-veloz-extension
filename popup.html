@@ -22,13 +22,14 @@
     </div>
 
     <form id="configuracao">
-      <div class="row">
+      <div class="row tres">
         <div>
-          <label for="jornada">Jornada</label>
-          <select id="jornada" name="jornada">
-            <option value="9">9 horas (até 18:00)</option>
-            <option value="8">8 horas (até 17:00)</option>
-          </select>
+          <label for="inicio">Início</label>
+          <input id="inicio" name="inicio" type="time" value="09:00" max="11:59" required title="Início do expediente. A manhã vai até 12:00. Fica salvo neste navegador.">
+        </div>
+        <div>
+          <label for="fim">Fim</label>
+          <input id="fim" name="fim" type="time" value="18:00" min="13:01" required title="Fim do expediente. A tarde começa às 13:00 e as horas extras começam aqui. Fica salvo neste navegador.">
         </div>
         <div>
           <label for="intervalo">Intervalo (ms)</label>
@@ -52,8 +53,17 @@
       </div>
       <small id="infoProjetos" class="dica"></small>
 
+      <div id="grupoHorasExtras" hidden>
+        <label for="horasExtras">Horas extras</label>
+        <select id="horasExtras" name="horasExtras" title="Quantas horas depois do fim da jornada. Preenche um período, a partir do horário de saída.">
+          <option value="1">1 hora</option>
+          <option value="2">2 horas</option>
+          <option value="3">3 horas</option>
+        </select>
+      </div>
+
       <div class="schedule" id="resumo" aria-label="Horários que serão preenchidos">
-        <span>08:00 — 12:00</span>
+        <span>09:00 — 12:00</span>
         <i aria-hidden="true"></i>
         <span>13:00 — 18:00</span>
       </div>
@@ -72,6 +82,14 @@
         <span>
           <strong id="ateHojeTitulo">Gestão de OS até hoje</strong>
           <small>Preenche o filtro “Até” com a data atual. Fica salvo neste navegador.</small>
+        </span>
+      </label>
+      <label class="switch" title="Depois que você clicar em Salvar, confirma o aviso do portal sem pedir de novo. Avisos que aparecem sem esse clique não são confirmados.">
+        <input id="confirmarSalvar" type="checkbox" role="switch">
+        <span class="trilho" aria-hidden="true"></span>
+        <span>
+          <strong>Confirmar “Salvar mesmo assim”</strong>
+          <small>Clica no aviso que aparece após o seu Salvar. Fica salvo neste navegador.</small>
         </span>
       </label>
     </section>

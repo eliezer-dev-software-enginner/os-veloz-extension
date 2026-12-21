@@ -20,6 +20,22 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     }}));
   }};
   const clienteLabel = {textContent: 'Cliente *', parentElement: {querySelector: () => cliente}};
+  // Seletor Data da OS: combo Radix com um select oculto que guarda o valor.
+  const opcoesData = [
+    {value: '2026-12-04', textContent: 'Hoje (04/12/2026)'},
+    {value: '2026-12-03', textContent: 'Ontem (03/12/2026)'}
+  ];
+  const dataSelect = {value: '2026-12-04', options: opcoesData};
+  const dataBotao = {textContent: 'Hoje (04/12/2026)', cliques: 0, click() {
+    dataBotao.cliques++;
+    abertas = opcoesData.map(opcao => ({textContent: opcao.textContent, click() {
+      abertas = [];
+      dataSelect.value = opcao.value;
+      dataBotao.textContent = opcao.textContent;
+    }}));
+  }};
+  const dataLabel = {textContent: 'Data da OS *', parentElement: {
+    querySelector: seletor => seletor === 'select' ? dataSelect : dataBotao}};
   const observers = [];
   class Input {
     constructor() { this.tagName = 'INPUT'; this.events = []; this.saved = ''; }
@@ -49,17 +65,24 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
   const adicionar = {textContent: 'Adicionar Período', click() { clicksAdicionar++; periodos.push(criarCard(2)); }};
   const salvar = {textContent: 'Salvar OS', click() { throw Error('NAO SALVAR OS'); }};
   const cliques = new Set();
+  const envios = new Set();
   const document = {
     body: {},
-    addEventListener(tipo, callback) { if (tipo === 'click') cliques.add(callback); },
-    removeEventListener(tipo, callback) { if (tipo === 'click') cliques.delete(callback); },
+    addEventListener(tipo, callback) {
+      if (tipo === 'click') cliques.add(callback);
+      if (tipo === 'submit') envios.add(callback);
+    },
+    removeEventListener(tipo, callback) {
+      if (tipo === 'click') cliques.delete(callback);
+      if (tipo === 'submit') envios.delete(callback);
+    },
     dispatchEvent(evento) { if (evento.key === 'Escape') abertas = []; },
     querySelectorAll(selector) {
       if (selector === 'div') return periodos.map(p => p.badge);
       if (selector === 'button') return [salvar, adicionar];
       if (selector === 'label') {
         if (!catalogo) throw Error('Nao selecionar cliente');
-        return [clienteLabel];
+        return [dataLabel, clienteLabel];
       }
       if (selector === '[role="option"]') return abertas;
       return [];
@@ -88,6 +111,22 @@ function criarTela({total = 1, hostname = 'portalconsultor.dgbtecnologia.com.br'
     get clicksAdicionar() {return clicksAdicionar;},
     mutate() { observers.filter(o => o.active).forEach(o => o.callback()); },
     get ouvintesClique() { return cliques.size; },
+    get ouvintesEnvio() { return envios.size; },
+    dataSelect, dataBotao,
+    escolherData(valor) {
+      const opcao = opcoesData.find(item => item.value === valor);
+      dataSelect.value = valor;
+      dataBotao.textContent = opcao.textContent;
+    },
+    // Simula Salvar OS: o portal recebe o submit e depois volta a data para Hoje.
+    salvar({resetar = true} = {}) {
+      envios.forEach(callback => callback({type: 'submit'}));
+      if (resetar) {
+        retorno.escolherData('2026-12-04');
+        periodos.splice(0, periodos.length, criarCard(1));
+      }
+      retorno.mutate();
+    },
     // Simula o portal: o clique na lixeira remove o card e renumera os restantes.
     remover(indice) {
       const removido = tela.periodos[indice];
@@ -105,7 +144,7 @@ test('cria dois periodos sem selecionar cliente/projeto nem salvar OS', async ()
   const tela = criarTela();
   assert.equal((await tela.executar({jornada:'9'})).ok, true);
   assert.equal(tela.periodos.length, 2);
-  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00'],['13:00','18:00']]);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00'],['13:00','18:00']]);
   await tela.executar({jornada:'8'});
   assert.equal(tela.clicksAdicionar, 1);
   assert.equal(tela.periodos[1].inputs[1].value, '17:00');
@@ -120,7 +159,7 @@ test('reaplica horarios apos troca de projeto e reset tardio em cada periodo', a
     p.inputs.forEach(i => {i.value = '';});
     tela.mutate(); await wait();
   }
-  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00'],['13:00','17:00']]);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00'],['13:00','17:00']]);
   tela.periodos[1].inputs.forEach(i => {i.value = '';});
   tela.mutate(); await wait();
   assert.equal(tela.periodos[1].inputs[0].value,'13:00');
@@ -152,7 +191,7 @@ test('nao recria periodo removido pela lixeira apos preencher', async () => {
   tela.remover(1); await wait();
   assert.equal(tela.periodos.length, 1);
   assert.equal(tela.clicksAdicionar, 1);
-  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['09:00','12:00']);
 });
 
 test('nao sobrescreve o periodo restante renumerado apos remover o primeiro', async () => {
@@ -165,7 +204,7 @@ test('nao sobrescreve o periodo restante renumerado apos remover o primeiro', as
   tela.periodos[0].inputs.forEach(i => {i.value = '';});
   tela.mutate(); await wait();
   assert.equal(tela.periodos.length, 1);
-  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['09:00','12:00']);
 });
 
 test('nova execucao volta a criar os dois periodos e troca o ouvinte de clique', async () => {
@@ -180,19 +219,61 @@ test('nova execucao volta a criar os dois periodos e troca o ouvinte de clique',
 test('calcula horarios do dia inteiro, da manha e da tarde', () => {
   const {horariosDaJornada} = criarTela();
   const json = valor => JSON.parse(JSON.stringify(valor));
-  assert.deepEqual(json(horariosDaJornada({jornada:'9', periodo:'dia'})), {1:['08:00','12:00'], 2:['13:00','18:00']});
-  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha'})), {1:['08:00','12:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'9', periodo:'dia'})), {1:['09:00','12:00'], 2:['13:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha'})), {1:['09:00','12:00']});
   assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'tarde'})), {1:['13:00','17:00']});
-  assert.deepEqual(json(horariosDaJornada({jornada:'9'})), {1:['08:00','12:00'], 2:['13:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'9'})), {1:['09:00','12:00'], 2:['13:00','18:00']});
+});
+
+test('inicio e fim parametrizados definem manha, tarde e horas extras', () => {
+  const {horariosDaJornada} = criarTela();
+  const json = valor => JSON.parse(JSON.stringify(valor));
+  assert.deepEqual(json(horariosDaJornada({inicio:'08:30', fim:'17:45', periodo:'dia'})),
+    {1:['08:30','12:00'], 2:['13:00','17:45']});
+  assert.deepEqual(json(horariosDaJornada({inicio:'07:00', periodo:'manha'})), {1:['07:00','12:00']});
+  assert.deepEqual(json(horariosDaJornada({fim:'17:30', periodo:'tarde', horasExtras: 2})), {1:['17:30','19:30']});
+  assert.deepEqual(json(horariosDaJornada({fim:'22:30', horasExtras: 3})), {1:['22:30','23:59']}, 'nao passa da meia-noite');
+  // O fim salvo vale mais que a jornada antiga; valores invalidos voltam ao padrao.
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', fim:'18:00', periodo:'tarde'})), {1:['13:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({inicio:'12:30', fim:'12:00', periodo:'dia'})),
+    {1:['09:00','12:00'], 2:['13:00','18:00']});
+});
+
+test('horas extras comecam no fim da jornada e duram de 1 a 3 horas', () => {
+  const {horariosDaJornada, contexto} = criarTela();
+  const json = valor => JSON.parse(JSON.stringify(valor));
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'dia', horasExtras: 1})), {1:['17:00','18:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha', horasExtras: 3})), {1:['17:00','20:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'9', periodo:'tarde', horasExtras: 2})), {1:['18:00','20:00']});
+  assert.deepEqual(json(horariosDaJornada({jornada:'8', periodo:'manha', horasExtras: 4})), {1:['09:00','12:00']},
+    'fora de 1 a 3 vale o turno');
+  for (const nome of ['HORAS EXTRAS', 'Horas extras', 'Hora extra', 'Hora-extra']) {
+    assert.equal(contexto.ehHorasExtras({nome}), true, nome);
+  }
+  for (const nome of ['DEMANDAS INTERNAS', 'HORAS EXTRASORDINARIAS', '']) {
+    assert.equal(contexto.ehHorasExtras({nome}), false, nome);
+  }
+});
+
+test('preenche um periodo de horas extras com o projeto escolhido', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  const horarios = tela.horariosDaJornada({jornada:'8', periodo:'dia', horasExtras: 1});
+  const resultado = await tela.contexto.preencherOrdemServico({jornada:'8', periodo:'dia', intervalo: 50, horarios,
+    selecao: {cliente: 'DGB INTERNO', projeto: 'HORAS EXTRAS'}});
+  assert.equal(resultado.ok, true, resultado.mensagem);
+  assert.match(resultado.mensagem, /Período 1 preenchido \(17:00–18:00\)/);
+  assert.equal(tela.periodos.length, 1);
+  assert.equal(tela.periodos[0].projeto.textContent, 'HORAS EXTRAS');
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['17:00','18:00']);
 });
 
 test('so a manha preenche um periodo sem adicionar o segundo', async () => {
   const tela = criarTela();
   const resultado = await tela.preencher({jornada:'9', periodo:'manha'});
   assert.equal(resultado.ok, true);
-  assert.match(resultado.mensagem, /Período 1 preenchido \(08:00–12:00\)/);
+  assert.match(resultado.mensagem, /Período 1 preenchido \(09:00–12:00\)/);
   assert.equal(tela.clicksAdicionar, 0);
-  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00']]);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00']]);
   tela.mutate(); await wait();
   assert.equal(tela.periodos.length, 1);
 });
@@ -241,7 +322,7 @@ test('escolhe cliente e projeto antes de preencher so a manha', async () => {
   assert.equal(tela.cliente.textContent, 'DGB INTERNO');
   assert.equal(tela.periodos.length, 1);
   assert.equal(tela.periodos[0].projeto.textContent, 'HORAS EXTRAS');
-  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['08:00','12:00']);
+  assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['09:00','12:00']);
 });
 
 test('troca de cliente na tarde recria o periodo e escolhe o novo projeto', async () => {
@@ -261,7 +342,7 @@ test('dia inteiro usa o mesmo projeto nos dois periodos', async () => {
     selecao: {cliente: 'HUGHES TELECOMUNICACOES DO BRASIL LTDA', projeto: 'FLU004 - IPASS'}});
   assert.equal(resultado.ok, true, resultado.mensagem);
   assert.deepEqual(tela.periodos.map(p => p.projeto.textContent), ['FLU004 - IPASS', 'FLU004 - IPASS']);
-  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['08:00','12:00'],['13:00','18:00']]);
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00'],['13:00','18:00']]);
 });
 
 test('projeto indisponivel para o cliente interrompe sem preencher e fecha a lista', async () => {
@@ -285,6 +366,42 @@ test('erro na escolha encerra o acompanhamento da execucao anterior', async () =
   tela.mutate(); await wait();
   assert.equal(tela.periodos.length, 1);
   assert.deepEqual(tela.periodos[0].inputs.map(i => i.value), ['','']);
+});
+
+test('depois de salvar, seleciona de novo a data escolhida no envio', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  tela.escolherData('2026-12-03');
+  await tela.preencher({jornada:'9', periodo:'manha', intervalo: 50,
+    selecao: {cliente: 'DGB INTERNO', projeto: 'HORAS EXTRAS'}});
+  const cliquesAntes = tela.dataBotao.cliques;
+  tela.salvar();
+  await new Promise(resolve => setTimeout(resolve, 200));
+  assert.equal(tela.dataSelect.value, '2026-12-03');
+  assert.equal(tela.dataBotao.textContent, 'Ontem (03/12/2026)');
+  assert.equal(tela.dataBotao.cliques, cliquesAntes + 1);
+  assert.equal(tela.abertas.length, 0);
+});
+
+test('nao mexe na data sem envio, nem quando o envio nao reseta o formulario', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  tela.escolherData('2026-12-03');
+  await tela.preencher({jornada:'9', periodo:'manha', intervalo: 50,
+    selecao: {cliente: 'DGB INTERNO', projeto: 'HORAS EXTRAS'}});
+  tela.escolherData('2026-12-04');
+  tela.mutate();
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(tela.dataSelect.value, '2026-12-04', 'troca manual sem envio e mantida');
+  tela.salvar({resetar: false});
+  await new Promise(resolve => setTimeout(resolve, 150));
+  assert.equal(tela.dataSelect.value, '2026-12-04');
+  assert.equal(tela.dataBotao.cliques, 0);
+});
+
+test('nova execucao troca o ouvinte de envio', async () => {
+  const tela = criarTela({catalogo: CATALOGO});
+  await tela.preencher({jornada:'9', periodo:'manha', intervalo: 50});
+  await tela.preencher({jornada:'9', periodo:'tarde', intervalo: 50});
+  assert.equal(tela.ouvintesEnvio, 1);
 });
 
 test('le projetos alocados ao analista com nomes de cliente, so por GET', async () => {

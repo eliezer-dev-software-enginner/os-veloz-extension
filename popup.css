@@ -21,6 +21,8 @@ input, select, button { width: 100%; height: 40px; border-radius: 9px; font: inh
 input, select { border: 1px solid #ced6e2; padding: 0 11px; color: #172033; background: #fff; outline: none; }
 input:focus, select:focus { border-color: #316bd6; box-shadow: 0 0 0 3px #316bd61c; }
 .row { display: grid; grid-template-columns: 1.35fr 1fr; gap: 10px; }
+.row.tres { grid-template-columns: 1fr 1fr 82px; gap: 8px; }
+.row.tres input { padding: 0 8px; }
 .row > div { display: flex; flex-direction: column; gap: 7px; }
 
 .schedule { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 11px 0 4px; padding: 10px; border-radius: 9px; background: #eaf7f1; color: #187453; font-size: 12px; font-weight: 700; }
@@ -37,9 +39,12 @@ button:disabled { cursor: wait; opacity: .65; }
 
 .projeto-linha { display: grid; grid-template-columns: 1fr 40px; gap: 7px; }
 .icone { font-size: 18px; padding: 0; }
+#grupoHorasExtras { display: flex; flex-direction: column; gap: 7px; }
+#grupoHorasExtras[hidden] { display: none; }
+select:disabled { color: #8a94a6; background: #eef1f6; cursor: not-allowed; }
 .dica { min-height: 14px; color: #69758a; font-size: 11px; }
 
-.opcao { margin-top: 14px; padding-top: 12px; border-top: 1px solid #dfe5ee; }
+.opcao { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #dfe5ee; }
 .switch { display: grid; grid-template-columns: 38px 1fr; align-items: center; gap: 10px; margin: 0; cursor: pointer; }
 .switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 .trilho { position: relative; width: 38px; height: 22px; border-radius: 11px; background: #c9d2df; transition: background .15s; }

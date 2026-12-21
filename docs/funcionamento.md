@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.5.0
+# Preenchimento dos períodos — versão 1.9.0
 
 ## Escopo
 
@@ -12,13 +12,13 @@ Ao preencher com um projeto, `preencherOrdemServico` recebe `selecao: {cliente, 
 
 ## Fluxo
 
-O popup persiste jornada, turno (`periodo`: `dia`, `manha` ou `tarde`) e intervalo, calcula os horários com `horariosDaJornada` e injeta `preencherOrdemServico` no frame com o formulário, passando esses horários em `configuracao.horarios`. No dia inteiro, o script identifica os cartões numerados 1 e 2 e cria o segundo se necessário; em meio período, usa só o cartão 1 com `08:00–12:00` ou `13:00–fim da jornada` e nunca aciona **Adicionar Período**. Em seguida, ele e preenche os inputs de horário com o setter nativo e eventos input/change, compatíveis com os campos controlados pelo portal.
+O popup persiste início e fim do expediente (`inicio`/`fim`, `HH:MM`), turno (`periodo`: `dia`, `manha` ou `tarde`) e intervalo, calcula os horários com `horariosDaJornada` e injeta `preencherOrdemServico` no frame com o formulário, passando esses horários em `configuracao.horarios`. No dia inteiro, o script identifica os cartões numerados 1 e 2 e cria o segundo se necessário; em meio período, usa só o cartão 1 com `início–12:00` ou `13:00–fim` e nunca aciona **Adicionar Período**. Em seguida, ele e preenche os inputs de horário com o setter nativo e eventos input/change, compatíveis com os campos controlados pelo portal.
 
 Um MutationObserver acompanha a página após fechar o popup. Alterações no texto do projeto, substituição do cartão e resets de campos vazios provocam o preenchimento após o intervalo configurado. A escrita só ocorre quando o valor difere do esperado, evitando ciclos do próprio observer. Outros campos e períodos além dos do turno não são alterados; em meio período, o popup avisa quantos períodos excedentes existem. Sem `configuracao.horarios`, o script usa o dia inteiro, como nas versões anteriores.
 
 Um ouvinte de clique em fase de captura identifica o botão da lixeira (ícone `svg` com `trash` na classe) dentro de um cartão de período. Depois desse clique, a recriação automática do segundo período é desativada, porque uma remoção feita pelo usuário não pode ser distinguida, pelo DOM, do reset causado pela troca de cliente. Na atualização seguinte, os projetos acompanhados são reassociados aos cartões restantes sem escrever horários; assim, a renumeração do período que sobrou não é tratada como troca de projeto. Até a versão 1.1.0, o período removido voltava após o intervalo e o restante podia receber os horários do período 1.
 
-Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes de instalar outro. Recarregar a página encerra o acompanhamento. Ao mudar a jornada no popup, execute Preencher períodos para aplicá-la à página.
+Uma nova execução desconecta o observer e o ouvinte de clique anteriores antes de instalar outro. Recarregar a página encerra o acompanhamento. Ao mudar o início ou o fim no popup, execute Preencher períodos para aplicá-la à página.
 
 ## Gestão de OS até hoje
 
@@ -36,6 +36,68 @@ Um popup de ação do navegador fecha quando perde o foco, e isso não pode ser 
 - Em modo painel, o popup oculta o cabeçalho e o botão de fixar e envia sua altura ao content script com `postMessage` (origem de destino: o portal). O content script só aceita a mensagem do próprio iframe e da origem da extensão e limita a altura à janela.
 - O arrasto usa eventos de ponteiro na barra, desativa os eventos do iframe durante o movimento e salva `painelPosicao`, ajustada para continuar visível.
 - O preenchimento injeta o script só no documento principal da aba (antes, `allFrames`), porque o formulário não usa iframes e o próprio painel é um iframe da extensão.
+
+## Escolhas iguais em todas as janelas
+
+O popup e cada painel fixo aberto são instâncias independentes de `popup.html`. Até a versão 1.8.0, jornada, turno e intervalo só eram salvos ao clicar em **Preencher períodos** ou **Salvar configuração**, e cada instância lia o armazenamento uma única vez, ao abrir. Um painel aberto com a jornada de 8 horas continuava com ela depois que o popup passava para 9 horas: preencher por ele gerava a tarde até 17:00 e gravava 8 horas de volta, e a próxima abertura do popup também vinha com 8 horas.
+
+Desde a 1.8.1, mudar jornada, turno ou intervalo salva na hora (`salvarEscolhas`), e todas as instâncias escutam `chrome.storage.onChanged` para atualizar jornada, turno, intervalo, horas extras, as chaves de opção, o estado do painel fixo, a lista de projetos e o projeto de cada turno. Valores atribuídos por código não disparam `change`, então uma instância não salva de novo o que recebeu de outra.
+
+O acompanhamento já instalado na página guarda os horários da execução em que foi criado. Depois de mudar a jornada, clique em **Preencher períodos** de novo para aplicá-la ao formulário aberto.
+
+## Horas extras
+
+`ehHorasExtras` reconhece o projeto pelo nome, sem acentos e sem diferenciar maiúsculas (`HORA(S) EXTRA(S)`, com espaço ou hífen). Com esse projeto escolhido, o popup mostra o seletor `horasExtras` (1 a 3, salvo em `chrome.storage.local`), desativa o turno e passa `horasExtras` para `horariosDaJornada`, que devolve um único período do `fim` configurado até essa hora mais a quantidade escolhida. O preenchimento segue igual: escolhe cliente e projeto e aplica os horários no período 1, sem adicionar outro.
+
+## Confirmação de “Salvar mesmo assim”
+
+`confirmacao.js`, content script do portal, lê `confirmarSalvar` (padrão `false`) de `chrome.storage.local` e reage a mudanças sem recarregar a página. Com a opção ligada, um clique com `isTrusted` em um botão cujo texto começa por “Salvar” (exceto o próprio “Salvar mesmo assim”), ou um `submit` com `isTrusted`, arma a confirmação por 10 segundos. Um `MutationObserver` procura então um botão habilitado com o texto exato “Salvar mesmo assim” (sem diferenciar maiúsculas e espaços), clica nele uma vez e desarma. Cliques gerados por scripts, inclusive os da própria extensão, não armam a confirmação, e desligar a opção desarma uma confirmação pendente. Esse é o único caso em que a extensão clica num botão que conclui o salvamento, e só por escolha explícita do usuário.
+
+## Data da OS após salvar
+
+Ao salvar uma OS, o portal volta o seletor **Data da OS** para o padrão. Para lançar a manhã e a tarde de ontem em sequência, o acompanhamento instalado por **Preencher períodos** escuta o `submit` do formulário em fase de captura e guarda o valor do `select` oculto do seletor (por exemplo, `2026-12-03`). Nas atualizações seguintes do observer, se esse valor mudar em até 15 segundos, a extensão abre o combo e clica na opção de mesmo valor. A restauração acontece uma vez por envio. Se o envio não trocar a data (por exemplo, por validação do portal), nada é alterado, e trocas manuais fora desse intervalo são preservadas. Uma nova execução remove o ouvinte de `submit` anterior.
+
+## Permissão do portal
+
+`chrome.scripting.executeScript` exige acesso à página. Até a versão 1.5.0, esse acesso vinha só de `activeTab`, concedido quando o popup é aberto pelo ícone da extensão. No painel fixo, que é um iframe sobre o portal, não há esse gesto, e preencher ou carregar projetos falhava com "Cannot access contents of the page. Extension manifest must request permission to access the respective host." Desde a 1.5.1, `host_permissions` declara `https://portalconsultor.dgbtecnologia.com.br/*`, o mesmo padrão dos content scripts e dos recursos do painel. `manifest.test.cjs` garante que todo padrão usado pela extensão esteja coberto.
+
+## Início e fim configuráveis — versão 1.9.0
+
+Com a mudança da carga horária para começar às 09:00, o seletor de jornada (8 ou 9 horas, sempre a partir das 08:00) deu lugar a dois campos `type="time"`, **Início** e **Fim**, salvos em `chrome.storage.local` nas chaves `inicio` e `fim` (padrão `09:00` e `18:00`) assim que mudam, e sincronizados entre popup e painéis por `onChanged`, como o turno.
+
+`expediente` valida os valores: o início precisa ser antes de 12:00 e o fim depois de 13:00, porque o almoço (`ALMOCO`) continua fixo; fora disso, valem os padrões. Os campos têm `max="11:59"` e `min="13:01"`, e `reportValidity` impede salvar ou preencher com valores fora da faixa. Sem `fim` salvo, a chave antiga `jornada: '8'` vira fim às 17:00, para não estender o dia de quem usava 8 horas; o início passa a 09:00 para todos. As horas extras somam minutos ao fim (`17:30` + 2 h = `19:30`) e param em `23:59`.
+
+`popup.test.cjs` cobre início e fim arbitrários, a precedência do `fim` sobre a `jornada` antiga, valores inválidos e o limite de 23:59; `popup-ui.test.cjs` cobre salvar na hora e reabrir com os valores salvos, a migração da jornada de 8 horas e a sincronização com um painel aberto antes. As cinco suítes somam 43 testes, todos passando. A extensão ainda não foi carregada no navegador nesta versão.
+
+## Validação em 09/12/2026 — versão 1.8.1
+
+- Defeito relatado pelo usuário: com a jornada de 9 horas, às vezes a OS saía com 8 horas.
+- `popup-ui.test.cjs` executa duas instâncias do popup com o mesmo `chrome.storage.local` e o `onChanged` simulados: mudar a jornada salva na hora; um painel aberto antes passa a mostrar 9 horas, preenche com `13:00–18:00` e não grava 8 horas de volta; turno, intervalo e horas extras também se igualam. Os três testes falham com o `popup.js` da 1.8.0. As cinco suítes somam 41 testes, todos passando.
+- A extensão recarregada no Brave não foi testada pelo agente.
+
+## Validação em 04/12/2026 — versão 1.8.0
+
+- Dois testes novos: cálculo de 1 a 3 horas nas duas jornadas, valor fora do intervalo voltando ao turno, e reconhecimento do nome do projeto; preenchimento de um período `17:00–18:00` com o projeto HORAS EXTRAS, sem adicionar outro período. As quatro suítes somam 38 testes, todos passando.
+- Popup executado no Node com APIs simuladas: escolher HORAS EXTRAS mostra o seletor e desativa o turno; o resumo e os horários enviados acompanham a quantidade e a jornada (`18:00–21:00` com 9 h e 3 horas); outro projeto esconde o seletor e volta ao turno.
+- Não houve teste no portal real nesta versão: o navegador do agente estava sem sessão. A escolha de cliente e projeto é a mesma validada no portal na versão 1.4.0.
+
+## Validação em 04/12/2026 — versão 1.7.0
+
+- Seis testes de `confirmacao.js` no simulador, com relógio controlado: desligado por padrão; ligado, confirma o aviso após um clique real em Salvar sem clicar em Salvar OS; no máximo uma confirmação por clique; nada sem clique, com clique sintético ou após 10 segundos; outros botões não armam e o Enter no formulário arma; desligar desarma e ligar com a página aberta funciona. As quatro suítes somam 36 testes, todos passando.
+- Popup executado no Node com APIs simuladas: a chave carrega desligada, lembra o estado salvo e grava `confirmarSalvar` ao alternar.
+- O aviso real do portal não foi inspecionado: o texto do botão vem da descrição do usuário, e o aviso só aparece ao salvar uma OS, o que o agente não faz.
+
+## Validação em 04/12/2026 — versão 1.6.0
+
+- Três testes novos no simulador, com o seletor de data como combo e `select` oculto: depois do envio e do reset para Hoje, a data Ontem volta a ser selecionada; sem envio, ou quando o envio não troca a data, nada muda; uma nova execução não duplica o ouvinte de envio. Os dois primeiros desses comportamentos falham com o `popup.js` da versão 1.5.1. Os 30 testes das três suítes passam.
+- A estrutura do seletor (rótulo **Data da OS**, combo Radix e `select` oculto com valores `AAAA-MM-DD`) foi conferida no HTML do cadastro real fornecido pelo usuário. A escolha por clique no combo é a mesma usada e validada para Cliente e Projeto.
+- Não houve teste no portal real: o navegador do agente estava sem sessão, e o comportamento depende de salvar uma OS, o que o agente não faz.
+
+## Validação em 04/12/2026 — versão 1.5.1
+
+- Erro relatado pelo usuário no Brave ao usar a extensão: "Cannot access contents of the page". Causa: falta de `host_permissions` para o portal; o painel fixo não recebe `activeTab`.
+- Dois testes do manifest: `host_permissions` declara o portal e cobre os padrões de `content_scripts` e `web_accessible_resources`. As três suítes passam.
+- A extensão recarregada no Brave não foi testada pelo agente.
 
 ## Validação em 02/12/2026 — versão 1.5.0
 

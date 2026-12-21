@@ -2,14 +2,16 @@
 
 Extensão para navegadores Chromium (Manifest V3) que agiliza o lançamento de ordens de serviço no [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders) da DGB Tecnologia. Ela escolhe o projeto e preenche os horários da jornada no cadastro de OS. Você só descreve a atividade e salva.
 
-**Versão atual:** 1.5.0.
+**Versão atual:** 1.9.0.
 
 ## Recursos
 
-- **Horários da jornada:** preenche o dia inteiro em dois períodos ou só a manhã ou só a tarde, nas jornadas de 8 ou 9 horas.
+- **Horários da jornada:** preenche o dia inteiro em dois períodos ou só a manhã ou só a tarde, com início e fim do expediente configuráveis (padrão 09:00–18:00).
+- **Horas extras:** com o projeto de horas extras, preenche de 1 a 3 horas a partir do fim da jornada.
 - **Projetos:** traz numa única lista os projetos de todos os seus clientes e seleciona o cliente e o projeto escolhidos no formulário.
 - **Painel fixo:** mantém a extensão aberta sobre o portal, sem fechar ao clicar na página, até você desafixá-la.
 - **Gestão de OS até hoje:** faz o filtro **Até** da Gestão de OS usar a data atual em vez do fim do mês.
+- **Confirmar “Salvar mesmo assim”:** opcionalmente, confirma sozinha o aviso que o portal mostra depois do seu clique em **Salvar**.
 - **Proteção contra resets:** reaplica os horários quando o portal os apaga ao trocar o cliente ou o projeto e respeita os períodos removidos pela lixeira.
 
 A extensão nunca salva uma OS: conferir e clicar em **Salvar OS** é sempre uma ação sua.
@@ -30,25 +32,43 @@ Não há etapa de build nem dependências.
 
 **Atualização:** depois de atualizar os arquivos, clique em **Recarregar** na extensão e recarregue as abas do portal que estiverem abertas.
 
+**Permissões:** a extensão pede acesso apenas ao Portal Consultor, para preencher o formulário também pelo painel fixo, e guarda as preferências no navegador.
+
 ## Uso
 
 ### Lançar uma OS
 
 1. Abra o cadastro de OS no portal.
 2. Abra a extensão e escolha:
-   - **Jornada:** 9 ou 8 horas.
+   - **Início** e **Fim:** horário de entrada e de saída (padrão 09:00 e 18:00). Ficam salvos no navegador.
    - **O que lançar nesta OS:** **Dia inteiro**, **Só a manhã** ou **Só a tarde**.
    - **Projetos:** o projeto da OS, ou **Nenhum (escolher no portal)**.
 3. Clique em **Preencher períodos**. A extensão seleciona o cliente e o projeto e preenche os horários.
 4. Descreva a atividade, confira os dados e salve a OS no portal.
 
-| Turno | Jornada de 9 h | Jornada de 8 h |
+O almoço é fixo, de 12:00 às 13:00: a manhã vai do **Início** até 12:00 e a tarde, de 13:00 até o **Fim**. Por isso o início precisa ser antes de 12:00 e o fim, depois de 13:00.
+
+| Turno | Padrão (09:00–18:00) | Exemplo: 08:30–17:30 |
 |---|---|---|
-| Dia inteiro | 08:00–12:00 e 13:00–18:00 | 08:00–12:00 e 13:00–17:00 |
-| Só a manhã | 08:00–12:00 | 08:00–12:00 |
-| Só a tarde | 13:00–18:00 | 13:00–17:00 |
+| Dia inteiro | 09:00–12:00 e 13:00–18:00 | 08:30–12:00 e 13:00–17:30 |
+| Só a manhã | 09:00–12:00 | 08:30–12:00 |
+| Só a tarde | 13:00–18:00 | 13:00–17:30 |
+
+Quem usava a jornada de 8 horas da versão anterior passa a ter o fim às 17:00, e todos começam às 09:00. Ajuste os campos se precisar.
 
 No dia inteiro, a extensão cria o segundo período quando necessário e usa o mesmo projeto nos dois. Em meio período, ela preenche só o período 1 e não adiciona outro. Se já houver períodos a mais na tela, ela não mexe neles e avisa no popup.
+
+### Horas extras
+
+Ao escolher o projeto **HORAS EXTRAS** em **Projetos**, aparece o seletor **Horas extras**, de 1 a 3 horas (padrão: 1). A OS recebe um único período, que começa no **Fim** do expediente; a escolha de turno não se aplica e fica desativada.
+
+| Horas extras | Fim às 17:00 | Fim às 18:00 |
+|---|---|---|
+| 1 hora | 17:00–18:00 | 18:00–19:00 |
+| 2 horas | 17:00–19:00 | 18:00–20:00 |
+| 3 horas | 17:00–20:00 | 18:00–21:00 |
+
+A quantidade escolhida fica salva no navegador. O projeto é reconhecido pelo nome (“Horas extras” ou “Hora extra”, com ou sem acento e hífen).
 
 ### Manhã e tarde em projetos diferentes
 
@@ -58,6 +78,10 @@ Cada OS tem um único cliente. Para trabalhar em clientes ou projetos diferentes
 2. À tarde, abra o cadastro de novo, escolha **Só a tarde** e o outro projeto, preencha e salve.
 
 Cada turno lembra o último projeto escolhido. Mesmo assim, confira o turno no popup antes de preencher.
+
+### Lançar OS de outro dia
+
+Para lançar OS de ontem ou de um dia liberado, escolha a data em **Data da OS** no portal antes de clicar em **Preencher períodos**. Depois que você salvar, a extensão seleciona essa data de novo no formulário seguinte. Assim, a OS da tarde do mesmo dia já começa com a data certa. Confira a data antes de salvar.
 
 ### Lista de projetos
 
@@ -83,15 +107,24 @@ Na [Gestão de OS](https://portalconsultor.dgbtecnologia.com.br/search), o filtr
 - A extensão não pesquisa: clique em **Pesquisar** normalmente.
 - A opção vem desligada e, depois de ligada, continua salva no navegador.
 
+### Confirmar “Salvar mesmo assim”
+
+Ao salvar, o portal às vezes mostra um aviso com o botão **Salvar mesmo assim**. Ative a chave **Confirmar “Salvar mesmo assim”** na extensão para que ela clique nesse botão por você:
+
+- Só confirma o aviso que aparece até 10 segundos depois de você clicar em **Salvar** (ou enviar o formulário com Enter). Avisos que surgem sem esse gesto seu não são tocados.
+- Cada salvamento confirma no máximo um aviso.
+- A opção vem desligada e, depois de ligada, continua salva no navegador. Com ela ligada, você não lê o aviso: confira os dados antes de salvar.
+
 ### Comportamento no formulário
 
 - **Troca de cliente ou projeto:** o portal apaga os horários, e a extensão os preenche de novo depois do intervalo configurado.
 - **Lixeira:** um período removido por você não volta, e o período que sobra mantém os horários dele. Clique em **Preencher períodos** de novo para voltar à configuração do turno.
 - **Horários manuais:** são mantidos enquanto o projeto do período não muda.
 - **Intervalo:** de 50 a 10000 ms, padrão 500. Define a espera entre as atualizações.
+- **Data da OS:** a data selecionada ao salvar é restaurada se o portal a trocar nos 15 segundos seguintes. Uma troca feita por você em outro momento não é desfeita.
 - **Recarregar a página:** encerra o acompanhamento. Clique em **Preencher períodos** de novo.
 
-**Salvar configuração** guarda a jornada, o turno e o intervalo sem alterar o portal. **Preencher períodos** também os guarda.
+Início, fim, turno e intervalo são salvos assim que você os muda, e o popup e todos os painéis fixos abertos passam a mostrar a mesma escolha. **Salvar configuração** continua disponível e não altera o portal.
 
 ## Privacidade
 
@@ -108,13 +141,14 @@ Na [Gestão de OS](https://portalconsultor.dgbtecnologia.com.br/search), o filtr
 | `popup.html`, `popup.css`, `popup.js` | Interface da extensão e scripts de preenchimento e de leitura dos projetos. |
 | `painel.js` | Painel fixo sobre o portal. |
 | `gestao.js` | Filtro **Até** da Gestão de OS. |
+| `confirmacao.js` | Confirmação opcional de **Salvar mesmo assim**. |
 | `*.test.cjs` | Testes automatizados com o executor nativo do Node.js. |
 | `docs/funcionamento.md` | Detalhes técnicos e histórico de validação. |
 
 ## Testes
 
 ```bash
-node --test popup.test.cjs gestao.test.cjs
+node --test popup.test.cjs popup-ui.test.cjs gestao.test.cjs manifest.test.cjs confirmacao.test.cjs
 ```
 
 Os testes simulam o formulário do portal e falham se algum script tentar clicar em **Salvar OS**.
