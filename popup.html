@@ -68,6 +68,23 @@
         <span>13:00 — 18:00</span>
       </div>
 
+      <label class="switch reserva" title="O dia inteiro e a tarde terminam 2 horas antes do Fim. As 2 horas reservadas vão em outra OS, com o projeto escolhido abaixo.">
+        <input id="reservarFinal" type="checkbox" role="switch">
+        <span class="trilho" aria-hidden="true"></span>
+        <span>
+          <strong>Reservar últimas 2 horas</strong>
+          <small>Ligada, o dia termina 2 horas antes. Desliga sozinha após preencher a reserva.</small>
+        </span>
+      </label>
+      <div id="grupoReserva" hidden>
+        <label for="projetoReserva">Cliente/projeto das 2 horas reservadas</label>
+        <select id="projetoReserva" name="projetoReserva" title="O cliente do projeto é escolhido no portal automaticamente. Fica salvo neste navegador.">
+          <option value="">Nenhum (escolher no portal)</option>
+        </select>
+        <button id="preencherReserva" type="button" class="secondary" title="Use em uma OS nova, depois de salvar a OS do dia.">Preencher reserva</button>
+        <small class="dica">Salve primeiro a OS do dia; depois preencha a reserva na OS seguinte.</small>
+      </div>
+
       <div class="actions">
         <button id="salvar" type="button" class="secondary">Salvar configuração</button>
         <button id="preencher" type="submit" class="primary">Preencher períodos</button>

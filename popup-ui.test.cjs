@@ -4,7 +4,8 @@ const { readFileSync } = require('node:fs');
 const vm = require('node:vm');
 const source = readFileSync(`${__dirname}/popup.js`, 'utf8');
 const IDS = ['configuracao', 'inicio', 'fim', 'periodo', 'intervalo', 'salvar', 'preencher', 'status', 'resumo', 'projeto',
-  'atualizarProjetos', 'infoProjetos', 'fixar', 'horasExtras', 'ateHoje', 'confirmarSalvar', 'grupoHorasExtras'];
+  'atualizarProjetos', 'infoProjetos', 'fixar', 'horasExtras', 'ateHoje', 'confirmarSalvar', 'grupoHorasExtras',
+  'reservarFinal', 'grupoReserva', 'projetoReserva', 'preencherReserva'];
 
 // chrome.storage.local compartilhado entre janelas, com onChanged como no navegador.
 function criarArmazenamento(inicial = {}) {
@@ -46,6 +47,7 @@ async function abrirPopup(armazenamento, { painel = false } = {}) {
   ids.periodo.value = 'dia';
   ids.horasExtras.value = '1';
   const injetados = [];
+  const resposta = { ok: true, encontrouTela: true, mensagem: 'ok' };
   let pronto;
   const chrome = {
     storage: { local: armazenamento.local, onChanged: armazenamento.onChanged },
@@ -54,7 +56,7 @@ async function abrirPopup(armazenamento, { painel = false } = {}) {
       // A leitura automatica de projetos devolve a lista, como o portal.
       if (opcoes.func?.name === 'lerProjetosDoPortal') return [{ result: { ok: true, projetos: [] } }];
       injetados.push(opcoes.args?.[0]);
-      return [{ result: { ok: true, encontrouTela: true, mensagem: 'ok' } }];
+      return [{ result: resposta }];
     } }
   };
   vm.runInNewContext(source, {
@@ -68,7 +70,7 @@ async function abrirPopup(armazenamento, { painel = false } = {}) {
   });
   await pronto();
   return {
-    ids, injetados,
+    ids, injetados, resposta,
     async alterar(id, valor) {
       ids[id].value = valor;
       await ids[id].listeners.change?.();
@@ -126,4 +128,49 @@ test('turno, intervalo e horas extras tambem ficam iguais entre as janelas', asy
   assert.equal(painel.ids.periodo.value, 'tarde');
   assert.equal(String(painel.ids.intervalo.value), '300');
   assert.equal(painel.ids.horasExtras.value, '2');
+});
+
+const PROJETOS = [
+  { id: 1, nome: 'FLU004', clienteId: 1, cliente: 'HUGHES' },
+  { id: 2, nome: 'DEMANDAS INTERNAS', clienteId: 2, cliente: 'DGB INTERNO' }
+];
+const json = valor => JSON.parse(JSON.stringify(valor));
+
+test('reserva das ultimas 2 horas encurta o dia e preenche o fim com o projeto dela', async () => {
+  const armazenamento = criarArmazenamento({ projetos: PROJETOS, projetoPorPeriodo: { dia: '1' } });
+  const painel = await abrirPopup(armazenamento, { painel: true });
+  const popup = await abrirPopup(armazenamento);
+  assert.equal(popup.ids.grupoReserva.hidden, true, 'vem desligada');
+  assert.equal(popup.ids.fim.min, '13:01');
+
+  popup.ids.reservarFinal.checked = true;
+  await popup.ids.reservarFinal.listeners.change();
+  await popup.alterar('projetoReserva', '2');
+  assert.equal(popup.ids.grupoReserva.hidden, false);
+  assert.equal(popup.ids.fim.min, '15:01');
+  assert.equal(popup.ids.preencherReserva.textContent, 'Preencher reserva (16:00–18:00)');
+  assert.equal(painel.ids.reservarFinal.checked, true, 'o painel aberto acompanha');
+  assert.equal(painel.ids.projetoReserva.value, '2');
+
+  const dia = await popup.preencher();
+  assert.deepEqual(json(dia.horarios), { 1: ['09:00', '12:00'], 2: ['13:00', '16:00'] });
+  assert.deepEqual(json(dia.selecao), { cliente: 'HUGHES', projeto: 'FLU004' });
+  assert.equal(dia.reservaPendente, true);
+
+  popup.resposta.ok = false;
+  await popup.ids.preencherReserva.listeners.click();
+  assert.equal(popup.ids.reservarFinal.checked, true, 'uma falha mantem a reserva ligada');
+  popup.resposta.ok = true;
+  await popup.ids.preencherReserva.listeners.click();
+  const reserva = popup.injetados.at(-1);
+  assert.deepEqual(json(reserva.horarios), { 1: ['16:00', '18:00'] });
+  assert.deepEqual(json(reserva.selecao), { cliente: 'DGB INTERNO', projeto: 'DEMANDAS INTERNAS' });
+  assert.equal(reserva.reservaPendente, false);
+
+  const reaberto = await abrirPopup(armazenamento);
+  assert.equal(reaberto.ids.reservarFinal.checked, false, 'a reserva vale uma vez');
+  assert.equal(painel.ids.reservarFinal.checked, false);
+  assert.equal(reaberto.ids.projetoReserva.value, '2', 'o projeto continua salvo');
+  const seguinte = await reaberto.preencher();
+  assert.deepEqual(json(seguinte.horarios), { 1: ['09:00', '12:00'], 2: ['13:00', '18:00'] });
 });

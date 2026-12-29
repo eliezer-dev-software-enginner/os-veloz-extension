@@ -46,13 +46,24 @@ function expediente(configuracao) {
   return { inicio, fim };
 }
 
+// Horas do fim do dia que ficam livres para uma OS separada, com outro projeto.
+const HORAS_RESERVADAS = 2;
+
+// Faixa reservada, ou null quando nao sobraria tarde antes dela.
+function faixaReservada(configuracao) {
+  const { fim } = expediente(configuracao);
+  const comeco = deMinutos(emMinutos(fim) - HORAS_RESERVADAS * 60);
+  return comeco > ALMOCO[1] ? [comeco, fim] : null;
+}
+
 function horariosDaJornada(configuracao) {
   const { inicio, fim } = expediente(configuracao);
   const extras = Number(configuracao.horasExtras);
   if (HORAS_EXTRAS.includes(extras)) {
     return { 1: [fim, deMinutos(emMinutos(fim) + extras * 60)] };
   }
-  const faixas = { manha: [inicio, ALMOCO[0]], tarde: [ALMOCO[1], fim] };
+  const reserva = configuracao.reservarFinal ? faixaReservada(configuracao) : null;
+  const faixas = { manha: [inicio, ALMOCO[0]], tarde: [ALMOCO[1], reserva ? reserva[0] : fim] };
   const partes = (PERIODOS[configuracao.periodo] || PERIODOS.dia).partes;
   return Object.fromEntries(partes.map((parte, indice) => [indice + 1, faixas[parte]]));
 }
@@ -86,11 +97,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   const projeto = document.getElementById('projeto');
   const atualizarProjetos = document.getElementById('atualizarProjetos');
   const infoProjetos = document.getElementById('infoProjetos');
+  const reservarFinal = document.getElementById('reservarFinal');
+  const grupoReserva = document.getElementById('grupoReserva');
+  const projetoReserva = document.getElementById('projetoReserva');
+  const preencherReserva = document.getElementById('preencherReserva');
   const fixar = document.getElementById('fixar');
   // Dentro do painel fixo, o popup roda em um iframe sobre o portal.
   const emPainel = new URLSearchParams(location.search).get('modo') === 'painel';
   let projetos = [];
   let projetoPorPeriodo = {};
+  let idProjetoReserva = '';
 
   function mensagem(texto, tipo = '') {
     status.textContent = texto;
@@ -118,8 +134,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     atualizarHorario();
   }
 
+  function horariosEscolhidos() {
+    return horariosDaJornada({ ...lerFormulario(), horasExtras: horasExtrasEscolhidas(),
+      reservarFinal: reservarFinal.checked });
+  }
+
+  function atualizarReserva() {
+    const ativa = reservarFinal.checked;
+    grupoReserva.hidden = !ativa;
+    // Com a reserva, a tarde precisa ter mais do que as horas reservadas.
+    fim.min = deMinutos(emMinutos(ALMOCO[1]) + (ativa ? HORAS_RESERVADAS * 60 : 0) + 1);
+    const faixa = faixaReservada(lerFormulario());
+    preencherReserva.textContent = `Preencher reserva${faixa ? ` (${faixa.join('–')})` : ''}`;
+  }
+
   function atualizarHorario() {
-    const horarios = horariosDaJornada({ ...lerFormulario(), horasExtras: horasExtrasEscolhidas() });
+    atualizarReserva();
+    const horarios = horariosEscolhidos();
     resumo.replaceChildren(...Object.values(horarios).flatMap((faixa, indice) => {
       const texto = document.createElement('span');
       texto.textContent = faixa.join(' — ');
@@ -130,8 +161,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }));
   }
 
-  function mostrarProjetos(lista, atualizadoEm) {
-    projetos = lista;
+  function listarOpcoes(campo, lista) {
     const vazio = document.createElement('option');
     vazio.value = '';
     vazio.textContent = lista.length ? 'Nenhum (escolher no portal)' : 'Carregue os projetos do portal';
@@ -146,11 +176,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       }));
       return grupo;
     });
-    projeto.replaceChildren(vazio, ...grupos);
+    campo.replaceChildren(vazio, ...grupos);
+  }
+
+  function mostrarProjetos(lista, atualizadoEm) {
+    projetos = lista;
+    listarOpcoes(projeto, lista);
+    listarOpcoes(projetoReserva, lista);
     infoProjetos.textContent = lista.length
       ? `${lista.length} projeto(s) carregado(s)${atualizadoEm ? ` em ${new Date(atualizadoEm).toLocaleString('pt-BR')}` : ''}.`
       : 'Abra o portal logado e clique em ↻ para carregar seus projetos.';
+    selecionarProjetoDaReserva();
     selecionarProjetoDoPeriodo();
+  }
+
+  function selecionarProjetoDaReserva() {
+    projetoReserva.value = projetos.some(item => String(item.id) === idProjetoReserva) ? idProjetoReserva : '';
   }
 
   function selecionarProjetoDoPeriodo() {
@@ -159,8 +200,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     atualizarHorasExtras();
   }
 
-  function projetoEscolhido() {
-    return projetos.find(item => String(item.id) === projeto.value) || null;
+  function projetoEscolhido(campo = projeto) {
+    return projetos.find(item => String(item.id) === campo.value) || null;
   }
 
   async function abaDoPortal() {
@@ -194,7 +235,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   try {
-    const salvos = await chrome.storage.local.get({ projetos: [], projetosAtualizadosEm: 0, projetoPorPeriodo: {} });
+    const salvos = await chrome.storage.local.get({ projetos: [], projetosAtualizadosEm: 0, projetoPorPeriodo: {},
+      reservarFinal: false, projetoReserva: '' });
+    reservarFinal.checked = salvos.reservarFinal === true;
+    idProjetoReserva = String(salvos.projetoReserva || '');
     projetoPorPeriodo = salvos.projetoPorPeriodo || {};
     mostrarProjetos(Array.isArray(salvos.projetos) ? salvos.projetos : [], salvos.projetosAtualizadosEm);
     const dados = await chrome.storage.local.get({ ...DEFAULTS, inicio: '', fim: '', jornada: '' });
@@ -292,6 +336,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     if ('ateHoje' in mudancas) ateHoje.checked = novo('ateHoje') === true;
     if ('confirmarSalvar' in mudancas) confirmarSalvar.checked = novo('confirmarSalvar') === true;
+    if ('reservarFinal' in mudancas) reservarFinal.checked = novo('reservarFinal') === true;
+    if ('projetoReserva' in mudancas) {
+      idProjetoReserva = String(novo('projetoReserva') || '');
+      selecionarProjetoDaReserva();
+    }
     if ('painelFixo' in mudancas) mostrarFixado(novo('painelFixo') === true);
     if ('projetos' in mudancas && Array.isArray(novo('projetos'))) {
       mostrarProjetos(novo('projetos'), novo('projetosAtualizadosEm') ?? mudancas.projetosAtualizadosEm?.newValue);
@@ -317,6 +366,26 @@ document.addEventListener('DOMContentLoaded', async () => {
       await chrome.storage.local.set({ projetoPorPeriodo });
     } catch {
       mensagem('Não foi possível salvar o projeto escolhido.', 'error');
+    }
+  });
+
+  reservarFinal.addEventListener('change', async () => {
+    atualizarHorario();
+    try {
+      await chrome.storage.local.set({ reservarFinal: reservarFinal.checked });
+      form.reportValidity();
+    } catch {
+      reservarFinal.checked = !reservarFinal.checked;
+      atualizarHorario();
+      mensagem('Não foi possível salvar a opção.', 'error');
+    }
+  });
+  projetoReserva.addEventListener('change', async () => {
+    idProjetoReserva = projetoReserva.value;
+    try {
+      await chrome.storage.local.set({ projetoReserva: idProjetoReserva });
+    } catch {
+      mensagem('Não foi possível salvar o projeto da reserva.', 'error');
     }
   });
 
@@ -356,17 +425,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  form.addEventListener('submit', async event => {
-    event.preventDefault();
+  async function preencherNoPortal(horarios, escolhido, reservaPendente = false) {
     const configuracao = lerFormulario();
-    if (!form.reportValidity()) return;
-
     preencher.disabled = true;
+    preencherReserva.disabled = true;
     mensagem('Preenchendo os períodos…');
     try {
       await chrome.storage.local.set(configuracao);
       const aba = await abaDoPortal();
-      const escolhido = projetoEscolhido();
       const selecao = escolhido ? { cliente: escolhido.cliente, projeto: escolhido.nome } : null;
 
       const execucoes = await chrome.scripting.executeScript({
@@ -374,18 +440,43 @@ document.addEventListener('DOMContentLoaded', async () => {
         target: { tabId: aba.id },
         world: 'MAIN',
         func: preencherOrdemServico,
-        args: [{ ...configuracao,
-          horarios: horariosDaJornada({ ...configuracao, horasExtras: horasExtrasEscolhidas() }), selecao }]
+        args: [{ ...configuracao, horarios, selecao, reservaPendente }]
       });
       const execucao = execucoes.find(item => item.result?.ok) ||
         execucoes.find(item => item.result?.encontrouTela);
       const resultado = execucao?.result;
       if (!resultado) throw new Error('Tela de períodos não encontrada nesta página.');
       mensagem(resultado.mensagem, resultado.ok ? 'success' : 'error');
+      return resultado.ok === true;
     } catch (erro) {
       mensagem(erro.message || 'Não foi possível executar nesta página.', 'error');
+      return false;
     } finally {
       preencher.disabled = false;
+      preencherReserva.disabled = false;
+    }
+  }
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!form.reportValidity()) return;
+    await preencherNoPortal(horariosEscolhidos(), projetoEscolhido(), reservarFinal.checked);
+  });
+
+  // As horas reservadas vao em outra OS, porque cada OS tem um unico cliente.
+  preencherReserva.addEventListener('click', async () => {
+    if (!form.reportValidity()) return;
+    const faixa = faixaReservada(lerFormulario());
+    if (!faixa) return;
+    if (!await preencherNoPortal({ 1: faixa }, projetoEscolhido(projetoReserva))) return;
+    // A reserva vale uma vez: o proximo dia volta a ir ate o fim do expediente.
+    reservarFinal.checked = false;
+    atualizarHorario();
+    try {
+      await chrome.storage.local.set({ reservarFinal: false });
+      mensagem(`${status.textContent} A reserva foi desligada.`, 'success');
+    } catch {
+      mensagem('Reserva preenchida, mas não foi possível desligar a opção. Desligue-a antes do próximo dia.', 'error');
     }
   });
 });
@@ -539,6 +630,9 @@ async function preencherOrdemServico(configuracao) {
   // recria-lo e nao trata a renumeracao dos cards restantes como troca de projeto.
   let removeuPeriodo = false;
   let rebasear = false;
+  // Com horas reservadas, a proxima OS tem um so periodo: depois do envio, o
+  // segundo nao e recriado no formulario novo.
+  let enviouAntesDaReserva = false;
   // Ao salvar, o portal pode voltar a Data da OS para o padrao. A data escolhida
   // no envio (por exemplo, Ontem) e selecionada de novo para a proxima OS.
   const ESPERA_RESTAURAR_DATA = 15000;
@@ -556,6 +650,7 @@ async function preencherOrdemServico(configuracao) {
   }
 
   function registrarEnvio() {
+    if (configuracao.reservaPendente) enviouAntesDaReserva = true;
     const { botao, select } = campoData();
     if (!botao || !select?.value) return;
     dataParaRestaurar = { valor: select.value, ate: Date.now() + ESPERA_RESTAURAR_DATA };
@@ -589,7 +684,7 @@ async function preencherOrdemServico(configuracao) {
         projetos.set(numero, { card, projeto: getTriggerByLabel('Projeto', card)?.textContent || '' });
       }
     }
-    if (quantidade > 1 && !removeuPeriodo && getPeriodCards().length === 1) {
+    if (quantidade > 1 && !removeuPeriodo && !enviouAntesDaReserva && getPeriodCards().length === 1) {
       [...document.querySelectorAll('button')]
         .find(botao => botao.textContent.trim() === 'Adicionar Período')?.click();
     }
