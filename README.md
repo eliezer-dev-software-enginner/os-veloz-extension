@@ -2,12 +2,13 @@
 
 Extensão para navegadores Chromium (Manifest V3) que agiliza o lançamento de ordens de serviço no [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/work-orders) da DGB Tecnologia. Ela escolhe o projeto e preenche os horários da jornada no cadastro de OS. Você só descreve a atividade e salva.
 
-**Versão atual:** 1.9.0.
+**Versão atual:** 2.0.0.
 
 ## Recursos
 
 - **Horários da jornada:** preenche o dia inteiro em dois períodos ou só a manhã ou só a tarde, com início e fim do expediente configuráveis (padrão 09:00–18:00).
 - **Horas extras:** com o projeto de horas extras, preenche de 1 a 3 horas a partir do fim da jornada.
+- **Reservar últimas 2 horas:** termina o dia 2 horas antes e preenche essas horas em outra OS, com o cliente/projeto escolhido para elas.
 - **Projetos:** traz numa única lista os projetos de todos os seus clientes e seleciona o cliente e o projeto escolhidos no formulário.
 - **Painel fixo:** mantém a extensão aberta sobre o portal, sem fechar ao clicar na página, até você desafixá-la.
 - **Gestão de OS até hoje:** faz o filtro **Até** da Gestão de OS usar a data atual em vez do fim do mês.
@@ -69,6 +70,15 @@ Ao escolher o projeto **HORAS EXTRAS** em **Projetos**, aparece o seletor **Hora
 | 3 horas | 17:00–20:00 | 18:00–21:00 |
 
 A quantidade escolhida fica salva no navegador. O projeto é reconhecido pelo nome (“Horas extras” ou “Hora extra”, com ou sem acento e hífen).
+
+### Reservar últimas 2 horas
+
+Ative a chave **Reservar últimas 2 horas** para deixar o fim do dia livre para outro trabalho e escolha o **Cliente/projeto das 2 horas reservadas**. Como cada OS tem um único cliente, são duas OS:
+
+1. Clique em **Preencher períodos** e salve a OS do dia. Com o expediente padrão, ela fica com 09:00–12:00 e 13:00–16:00.
+2. No cadastro seguinte, clique em **Preencher reserva (16:00–18:00)**, descreva a atividade e salve.
+
+A reserva também encurta **Só a tarde**; **Só a manhã** e as horas extras não mudam. Com ela ligada, o **Fim** precisa ser depois de 15:00. A opção vem desligada: sem ela, a tarde vai até o **Fim**. Depois que a reserva é preenchida, a chave se desliga sozinha, e o próximo dia volta ao horário completo; o projeto escolhido continua salvo. Se você ligar a chave e não preencher a reserva, desligue-a antes do próximo dia. Não clique em **Preencher reserva** antes de salvar a OS do dia: os horários do período 1 seriam substituídos.
 
 ### Manhã e tarde em projetos diferentes
 
@@ -152,6 +162,11 @@ node --test popup.test.cjs popup-ui.test.cjs gestao.test.cjs manifest.test.cjs c
 ```
 
 Os testes simulam o formulário do portal e falham se algum script tentar clicar em **Salvar OS**.
+
+## Referências
+
+- [Portal Consultor](https://portalconsultor.dgbtecnologia.com.br/): site oficial em que a extensão atua.
+- [Cadastro de OS](https://portalconsultor.dgbtecnologia.com.br/work-orders) e [Gestão de OS](https://portalconsultor.dgbtecnologia.com.br/search).
 
 ## Licença
 

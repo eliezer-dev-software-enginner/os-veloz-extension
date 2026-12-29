@@ -442,3 +442,34 @@ test('nao age fora do portal ou sem formulario de periodos', async () => {
   assert.equal((await semTela.executar({})).encontrouTela, false);
   assert.equal(semTela.clicksAdicionar, 0);
 });
+
+test('reserva tira 2 horas do dia inteiro e da tarde, sem mudar manha nem horas extras', () => {
+  const {horariosDaJornada, contexto} = criarTela();
+  const json = valor => JSON.parse(JSON.stringify(valor));
+  const calcular = extra => json(horariosDaJornada({inicio:'08:30', fim:'17:30', reservarFinal:true, ...extra}));
+  assert.deepEqual(calcular({periodo:'dia'}), {1:['08:30','12:00'], 2:['13:00','15:30']});
+  assert.deepEqual(calcular({periodo:'tarde'}), {1:['13:00','15:30']});
+  assert.deepEqual(calcular({periodo:'manha'}), {1:['08:30','12:00']});
+  assert.deepEqual(calcular({periodo:'dia', horasExtras:1}), {1:['17:30','18:30']});
+  assert.deepEqual(json(contexto.faixaReservada({fim:'17:30'})), ['15:30','17:30']);
+  assert.equal(contexto.faixaReservada({fim:'15:00'}), null);
+});
+
+test('salva o dia e preenche a reserva em um periodo na OS seguinte, com o mesmo cliente ou outro', async () => {
+  for (const [cliente, projeto] of [['HUGHES', 'IPASS'], ['DGB', 'INTERNAS']]) {
+    const tela = criarTela({catalogo: {HUGHES: ['FLU004', 'IPASS'], DGB: ['INTERNAS']}});
+    await tela.preencher({periodo:'dia', reservarFinal:true, reservaPendente:true,
+      selecao:{cliente:'HUGHES', projeto:'FLU004'}});
+    assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','12:00'],['13:00','16:00']]);
+    tela.salvar({resetar: false});
+    tela.periodos.splice(1);
+    tela.periodos[0].inputs.forEach(i => {i.value = '';});
+    tela.mutate(); await wait();
+    assert.equal(tela.periodos.length, 1, 'o segundo periodo nao volta depois do envio');
+    const resultado = await tela.executar({horarios:{1:['16:00','18:00']}, selecao:{cliente, projeto}});
+    assert.equal(resultado.ok, true);
+    assert.equal(tela.cliente.textContent, cliente);
+    assert.deepEqual(tela.periodos.map(p => [p.projeto.textContent, ...p.inputs.map(i => i.value)]),
+      [[projeto, '16:00', '18:00']]);
+  }
+});

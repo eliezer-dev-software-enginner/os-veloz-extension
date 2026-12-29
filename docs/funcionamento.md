@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 1.9.0
+# Preenchimento dos períodos — versão 2.0.0
 
 ## Escopo
 
@@ -68,6 +68,23 @@ Com a mudança da carga horária para começar às 09:00, o seletor de jornada (
 `expediente` valida os valores: o início precisa ser antes de 12:00 e o fim depois de 13:00, porque o almoço (`ALMOCO`) continua fixo; fora disso, valem os padrões. Os campos têm `max="11:59"` e `min="13:01"`, e `reportValidity` impede salvar ou preencher com valores fora da faixa. Sem `fim` salvo, a chave antiga `jornada: '8'` vira fim às 17:00, para não estender o dia de quem usava 8 horas; o início passa a 09:00 para todos. As horas extras somam minutos ao fim (`17:30` + 2 h = `19:30`) e param em `23:59`.
 
 `popup.test.cjs` cobre início e fim arbitrários, a precedência do `fim` sobre a `jornada` antiga, valores inválidos e o limite de 23:59; `popup-ui.test.cjs` cobre salvar na hora e reabrir com os valores salvos, a migração da jornada de 8 horas e a sincronização com um painel aberto antes. As cinco suítes somam 43 testes, todos passando. A extensão ainda não foi carregada no navegador nesta versão.
+
+## Reserva das últimas 2 horas — versão 2.0.0
+
+`reservarFinal` (padrão `false`) e `projetoReserva` (id do projeto) ficam em `chrome.storage.local`, são salvos ao mudar e sincronizados entre as janelas. `faixaReservada` devolve as 2 horas antes do `fim`, ou `null` se a tarde ficaria vazia; por isso o campo **Fim** passa a ter `min="15:01"` com a opção ligada. `horariosDaJornada` termina a tarde no começo dessa faixa; manhã e horas extras não mudam.
+
+A reserva vale uma vez: quando **Preencher reserva** termina com sucesso, o popup grava `reservarFinal: false` e mantém `projetoReserva`. Em caso de falha, a opção continua ligada.
+
+**Preencher reserva** injeta o mesmo `preencherOrdemServico`, com a faixa no período 1 e o cliente/projeto da reserva. A OS do dia é injetada com `reservaPendente: true`: depois do `submit`, o acompanhamento deixa de recriar o segundo período, para que o formulário seguinte fique com um só, mesmo quando a reserva usa o mesmo cliente.
+
+Validação em 28/12/2026: três testes novos cobrem o cálculo, a sequência dia → envio → reserva (mesmo cliente e outro cliente) no simulador e a interface com um painel aberto. As cinco suítes somam 46 testes, todos passando.
+
+No portal real, com o usuário logado, `preencherOrdemServico` desta versão foi injetada com os argumentos que o popup envia, com o `submit` e as requisições que não fossem de leitura bloqueados:
+
+- Dia inteiro com reserva: HUGHES / FLU004 - IPASS nos dois períodos, `09:00–12:00` e `13:00–16:00`. Trocar o cliente antes do envio recriou os dois períodos, como antes.
+- Depois de um `submit` simulado, trocar o cliente deixou um só período.
+- Reserva: `16:00–18:00` em um período com DGB INTERNO / DEMANDAS INTERNAS e, trocando só o projeto, com HUGHES / IPASS - ONG.
+- Nenhuma requisição de gravação foi tentada e nenhuma OS foi salva. O formulário após um salvamento verdadeiro e a extensão instalada no navegador do usuário não foram testados.
 
 ## Validação em 09/12/2026 — versão 1.8.1
 
