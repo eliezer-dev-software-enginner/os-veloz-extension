@@ -5,7 +5,8 @@ const vm = require('node:vm');
 const source = readFileSync(`${__dirname}/popup.js`, 'utf8');
 const IDS = ['configuracao', 'inicio', 'fim', 'periodo', 'intervalo', 'salvar', 'preencher', 'status', 'resumo', 'projeto',
   'atualizarProjetos', 'infoProjetos', 'fixar', 'horasExtras', 'ateHoje', 'confirmarSalvar', 'grupoHorasExtras',
-  'reservarFinal', 'grupoReserva', 'projetoReserva', 'preencherReserva'];
+  'reservarFinal', 'grupoReserva', 'projetoReserva', 'preencherReserva',
+  'dividirTurno', 'grupoDivisao', 'projetoDivisao', 'preencherDivisao'];
 
 // chrome.storage.local compartilhado entre janelas, com onChanged como no navegador.
 function criarArmazenamento(inicial = {}) {
@@ -173,4 +174,63 @@ test('reserva das ultimas 2 horas encurta o dia e preenche o fim com o projeto d
   assert.equal(reaberto.ids.projetoReserva.value, '2', 'o projeto continua salvo');
   const seguinte = await reaberto.preencher();
   assert.deepEqual(json(seguinte.horarios), { 1: ['09:00', '12:00'], 2: ['13:00', '18:00'] });
+});
+
+test('dividir o turno preenche metade de cada turno em cada OS, uma vez so', async () => {
+  const armazenamento = criarArmazenamento({ projetos: PROJETOS, projetoPorPeriodo: { dia: '1' } });
+  const painel = await abrirPopup(armazenamento, { painel: true });
+  const popup = await abrirPopup(armazenamento);
+  assert.equal(popup.ids.grupoDivisao.hidden, true, 'vem desligada');
+
+  popup.ids.dividirTurno.checked = true;
+  await popup.ids.dividirTurno.listeners.change();
+  await popup.alterar('projetoDivisao', '2');
+  assert.equal(popup.ids.grupoDivisao.hidden, false);
+  assert.equal(popup.ids.preencherDivisao.textContent, 'Preencher 2º projeto (10:30–12:00 · 15:30–18:00)');
+  assert.equal(painel.ids.dividirTurno.checked, true, 'o painel aberto acompanha');
+  assert.equal(painel.ids.projetoDivisao.value, '2');
+
+  const primeira = await popup.preencher();
+  assert.deepEqual(json(primeira.horarios), { 1: ['09:00', '10:30'], 2: ['13:00', '15:30'] });
+  assert.deepEqual(json(primeira.selecao), { cliente: 'HUGHES', projeto: 'FLU004' });
+
+  popup.resposta.ok = false;
+  await popup.ids.preencherDivisao.listeners.click();
+  assert.equal(popup.ids.dividirTurno.checked, true, 'uma falha mantem a divisao ligada');
+  popup.resposta.ok = true;
+  await popup.ids.preencherDivisao.listeners.click();
+  const segunda = popup.injetados.at(-1);
+  assert.deepEqual(json(segunda.horarios), { 1: ['10:30', '12:00'], 2: ['15:30', '18:00'] });
+  assert.deepEqual(json(segunda.selecao), { cliente: 'DGB INTERNO', projeto: 'DEMANDAS INTERNAS' });
+
+  const reaberto = await abrirPopup(armazenamento);
+  assert.equal(reaberto.ids.dividirTurno.checked, false, 'a divisao vale uma vez');
+  assert.equal(painel.ids.dividirTurno.checked, false);
+  assert.equal(reaberto.ids.projetoDivisao.value, '2', 'o 2o projeto continua salvo');
+  const seguinte = await reaberto.preencher();
+  assert.deepEqual(json(seguinte.horarios), { 1: ['09:00', '12:00'], 2: ['13:00', '18:00'] });
+});
+
+test('divisao em meio periodo, com a reserva depois do 2o projeto e sem horas extras', async () => {
+  const manha = await abrirPopup(criarArmazenamento({ projetos: PROJETOS, periodo: 'manha', dividirTurno: true }));
+  assert.deepEqual(json((await manha.preencher()).horarios), { 1: ['09:00', '10:30'] });
+
+  const tarde = await abrirPopup(criarArmazenamento({ projetos: PROJETOS, periodo: 'tarde', fim: '17:59',
+    dividirTurno: true, reservarFinal: true, projetoReserva: '2' }));
+  const primeira = await tarde.preencher();
+  assert.deepEqual(json(primeira.horarios), { 1: ['13:00', '14:29'] }, 'a tarde termina na reserva');
+  assert.equal(primeira.reservaPendente, false, 'a OS seguinte e a do 2o projeto');
+  await tarde.ids.preencherDivisao.listeners.click();
+  const segunda = tarde.injetados.at(-1);
+  assert.deepEqual(json(segunda.horarios), { 1: ['14:29', '15:59'] });
+  assert.equal(segunda.reservaPendente, true, 'depois dela vem a reserva, em um periodo');
+
+  const extras = await abrirPopup(criarArmazenamento({ projetos: [...PROJETOS, { id: 3, nome: 'HORAS EXTRAS',
+    clienteId: 2, cliente: 'DGB INTERNO' }], projetoPorPeriodo: { dia: '3' }, dividirTurno: true, horasExtras: 2 }));
+  assert.equal(extras.ids.dividirTurno.disabled, true);
+  assert.equal(extras.ids.grupoDivisao.hidden, true);
+  assert.deepEqual(json((await extras.preencher()).horarios), { 1: ['18:00', '20:00'] });
+  const antes = extras.injetados.length;
+  await extras.ids.preencherDivisao.listeners.click();
+  assert.equal(extras.injetados.length, antes, 'sem divisao, o 2o projeto nao e preenchido');
 });

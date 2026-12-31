@@ -85,6 +85,23 @@
         <small class="dica">Salve primeiro a OS do dia; depois preencha a reserva na OS seguinte.</small>
       </div>
 
+      <label class="switch reserva" title="Cada turno é dividido ao meio. A primeira metade vai nesta OS, com o projeto acima; a segunda vai em outra OS, com o 2º projeto.">
+        <input id="dividirTurno" type="checkbox" role="switch">
+        <span class="trilho" aria-hidden="true"></span>
+        <span>
+          <strong>Dividir o turno entre 2 projetos</strong>
+          <small>Metade de cada turno para cada projeto. Desliga sozinha após preencher o 2º projeto.</small>
+        </span>
+      </label>
+      <div id="grupoDivisao" hidden>
+        <label for="projetoDivisao">Cliente/projeto da segunda metade</label>
+        <select id="projetoDivisao" name="projetoDivisao" title="O cliente do projeto é escolhido no portal automaticamente. Fica salvo neste navegador.">
+          <option value="">Nenhum (escolher no portal)</option>
+        </select>
+        <button id="preencherDivisao" type="button" class="secondary" title="Use em uma OS nova, depois de salvar a OS da primeira metade.">Preencher 2º projeto</button>
+        <small class="dica">Salve primeiro a OS da primeira metade; depois preencha o 2º projeto na OS seguinte.</small>
+      </div>
+
       <div class="actions">
         <button id="salvar" type="button" class="secondary">Salvar configuração</button>
         <button id="preencher" type="submit" class="primary">Preencher períodos</button>

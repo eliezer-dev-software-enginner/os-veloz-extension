@@ -39,8 +39,8 @@ button:disabled { cursor: wait; opacity: .65; }
 
 .projeto-linha { display: grid; grid-template-columns: 1fr 40px; gap: 7px; }
 .icone { font-size: 18px; padding: 0; }
-#grupoHorasExtras, #grupoReserva { display: flex; flex-direction: column; gap: 7px; }
-#grupoHorasExtras[hidden], #grupoReserva[hidden] { display: none; }
+#grupoHorasExtras, #grupoReserva, #grupoDivisao { display: flex; flex-direction: column; gap: 7px; }
+#grupoHorasExtras[hidden], #grupoReserva[hidden], #grupoDivisao[hidden] { display: none; }
 select:disabled { color: #8a94a6; background: #eef1f6; cursor: not-allowed; }
 .dica { min-height: 14px; color: #69758a; font-size: 11px; }
 

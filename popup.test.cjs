@@ -473,3 +473,29 @@ test('salva o dia e preenche a reserva em um periodo na OS seguinte, com o mesmo
       [[projeto, '16:00', '18:00']]);
   }
 });
+
+test('divide cada faixa ao meio, arredondando o meio para baixo', () => {
+  const {contexto} = criarTela();
+  const json = valor => JSON.parse(JSON.stringify(valor));
+  assert.deepEqual(json(contexto.metadesDosHorarios({1:['09:00','12:00'], 2:['13:00','18:00']})),
+    {primeira:{1:['09:00','10:30'], 2:['13:00','15:30']}, segunda:{1:['10:30','12:00'], 2:['15:30','18:00']}});
+  assert.deepEqual(json(contexto.metadesDosHorarios({1:['13:00','17:59']})),
+    {primeira:{1:['13:00','15:29']}, segunda:{1:['15:29','17:59']}});
+});
+
+test('salva a primeira metade e preenche a segunda na OS seguinte, com outro cliente', async () => {
+  const tela = criarTela({catalogo: {HUGHES: ['IPASS'], DGB: ['INTERNAS']}});
+  await tela.executar({horarios:{1:['09:00','10:30'], 2:['13:00','15:30']},
+    selecao:{cliente:'HUGHES', projeto:'IPASS'}});
+  assert.deepEqual(tela.periodos.map(p => p.inputs.map(i => i.value)), [['09:00','10:30'],['13:00','15:30']]);
+  tela.salvar({resetar: false});
+  tela.periodos.splice(1);
+  tela.periodos[0].inputs.forEach(i => {i.value = '';});
+  tela.mutate(); await wait();
+  const resultado = await tela.executar({horarios:{1:['10:30','12:00'], 2:['15:30','18:00']},
+    selecao:{cliente:'DGB', projeto:'INTERNAS'}});
+  assert.equal(resultado.ok, true);
+  assert.equal(tela.cliente.textContent, 'DGB');
+  assert.deepEqual(tela.periodos.map(p => [p.projeto.textContent, ...p.inputs.map(i => i.value)]).sort(),
+    [['INTERNAS', '10:30', '12:00'], ['INTERNAS', '15:30', '18:00']]);
+});

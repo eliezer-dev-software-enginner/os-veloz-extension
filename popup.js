@@ -68,6 +68,19 @@ function horariosDaJornada(configuracao) {
   return Object.fromEntries(partes.map((parte, indice) => [indice + 1, faixas[parte]]));
 }
 
+// Divide cada faixa ao meio: a primeira metade vai na OS do projeto do turno e a
+// segunda na OS do 2o projeto (cada OS tem um unico cliente).
+function metadesDosHorarios(horarios) {
+  const primeira = {};
+  const segunda = {};
+  for (const [numero, [comeco, termino]] of Object.entries(horarios)) {
+    const meio = deMinutos(Math.floor((emMinutos(comeco) + emMinutos(termino)) / 2));
+    primeira[numero] = [comeco, meio];
+    segunda[numero] = [meio, termino];
+  }
+  return { primeira, segunda };
+}
+
 const PORTAL = 'https://portalconsultor.dgbtecnologia.com.br/';
 
 // Agrupa a lista salva por cliente, na ordem em que foi carregada.
@@ -101,12 +114,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   const grupoReserva = document.getElementById('grupoReserva');
   const projetoReserva = document.getElementById('projetoReserva');
   const preencherReserva = document.getElementById('preencherReserva');
+  const dividirTurno = document.getElementById('dividirTurno');
+  const grupoDivisao = document.getElementById('grupoDivisao');
+  const projetoDivisao = document.getElementById('projetoDivisao');
+  const preencherDivisao = document.getElementById('preencherDivisao');
   const fixar = document.getElementById('fixar');
   // Dentro do painel fixo, o popup roda em um iframe sobre o portal.
   const emPainel = new URLSearchParams(location.search).get('modo') === 'painel';
   let projetos = [];
   let projetoPorPeriodo = {};
   let idProjetoReserva = '';
+  let idProjetoDivisao = '';
 
   function mensagem(texto, tipo = '') {
     status.textContent = texto;
@@ -131,12 +149,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     const ativo = horasExtrasEscolhidas() > 0;
     grupoHorasExtras.hidden = !ativo;
     periodo.disabled = ativo;
+    // Horas extras sao um periodo so, fora do expediente: nao ha o que dividir.
+    dividirTurno.disabled = ativo;
     atualizarHorario();
   }
 
   function horariosEscolhidos() {
     return horariosDaJornada({ ...lerFormulario(), horasExtras: horasExtrasEscolhidas(),
       reservarFinal: reservarFinal.checked });
+  }
+
+  function divisaoAtiva() {
+    return dividirTurno.checked && !horasExtrasEscolhidas();
+  }
+
+  // Com a divisao ligada, esta OS leva a primeira metade de cada turno.
+  function horariosDoPreenchimento() {
+    const horarios = horariosEscolhidos();
+    return divisaoAtiva() ? metadesDosHorarios(horarios).primeira : horarios;
+  }
+
+  function atualizarDivisao() {
+    grupoDivisao.hidden = !divisaoAtiva();
+    const segunda = Object.values(metadesDosHorarios(horariosEscolhidos()).segunda).map(faixa => faixa.join('–'));
+    preencherDivisao.textContent = `Preencher 2º projeto (${segunda.join(' · ')})`;
   }
 
   function atualizarReserva() {
@@ -150,7 +186,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function atualizarHorario() {
     atualizarReserva();
-    const horarios = horariosEscolhidos();
+    atualizarDivisao();
+    const horarios = horariosDoPreenchimento();
     resumo.replaceChildren(...Object.values(horarios).flatMap((faixa, indice) => {
       const texto = document.createElement('span');
       texto.textContent = faixa.join(' — ');
@@ -183,11 +220,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     projetos = lista;
     listarOpcoes(projeto, lista);
     listarOpcoes(projetoReserva, lista);
+    listarOpcoes(projetoDivisao, lista);
     infoProjetos.textContent = lista.length
       ? `${lista.length} projeto(s) carregado(s)${atualizadoEm ? ` em ${new Date(atualizadoEm).toLocaleString('pt-BR')}` : ''}.`
       : 'Abra o portal logado e clique em ↻ para carregar seus projetos.';
     selecionarProjetoDaReserva();
+    selecionarProjetoDaDivisao();
     selecionarProjetoDoPeriodo();
+  }
+
+  function selecionarProjetoDaDivisao() {
+    projetoDivisao.value = projetos.some(item => String(item.id) === idProjetoDivisao) ? idProjetoDivisao : '';
   }
 
   function selecionarProjetoDaReserva() {
@@ -236,9 +279,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   try {
     const salvos = await chrome.storage.local.get({ projetos: [], projetosAtualizadosEm: 0, projetoPorPeriodo: {},
-      reservarFinal: false, projetoReserva: '' });
+      reservarFinal: false, projetoReserva: '', dividirTurno: false, projetoDivisao: '' });
     reservarFinal.checked = salvos.reservarFinal === true;
     idProjetoReserva = String(salvos.projetoReserva || '');
+    dividirTurno.checked = salvos.dividirTurno === true;
+    idProjetoDivisao = String(salvos.projetoDivisao || '');
     projetoPorPeriodo = salvos.projetoPorPeriodo || {};
     mostrarProjetos(Array.isArray(salvos.projetos) ? salvos.projetos : [], salvos.projetosAtualizadosEm);
     const dados = await chrome.storage.local.get({ ...DEFAULTS, inicio: '', fim: '', jornada: '' });
@@ -341,6 +386,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       idProjetoReserva = String(novo('projetoReserva') || '');
       selecionarProjetoDaReserva();
     }
+    if ('dividirTurno' in mudancas) dividirTurno.checked = novo('dividirTurno') === true;
+    if ('projetoDivisao' in mudancas) {
+      idProjetoDivisao = String(novo('projetoDivisao') || '');
+      selecionarProjetoDaDivisao();
+    }
     if ('painelFixo' in mudancas) mostrarFixado(novo('painelFixo') === true);
     if ('projetos' in mudancas && Array.isArray(novo('projetos'))) {
       mostrarProjetos(novo('projetos'), novo('projetosAtualizadosEm') ?? mudancas.projetosAtualizadosEm?.newValue);
@@ -389,6 +439,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  dividirTurno.addEventListener('change', async () => {
+    atualizarHorario();
+    try {
+      await chrome.storage.local.set({ dividirTurno: dividirTurno.checked });
+    } catch {
+      dividirTurno.checked = !dividirTurno.checked;
+      atualizarHorario();
+      mensagem('Não foi possível salvar a opção.', 'error');
+    }
+  });
+  projetoDivisao.addEventListener('change', async () => {
+    idProjetoDivisao = projetoDivisao.value;
+    try {
+      await chrome.storage.local.set({ projetoDivisao: idProjetoDivisao });
+    } catch {
+      mensagem('Não foi possível salvar o 2º projeto.', 'error');
+    }
+  });
+
   // A opção é salva ao alternar; o content script da Gestão de OS reage na hora.
   ateHoje.addEventListener('change', async () => {
     try {
@@ -429,6 +498,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const configuracao = lerFormulario();
     preencher.disabled = true;
     preencherReserva.disabled = true;
+    preencherDivisao.disabled = true;
     mensagem('Preenchendo os períodos…');
     try {
       await chrome.storage.local.set(configuracao);
@@ -454,13 +524,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     } finally {
       preencher.disabled = false;
       preencherReserva.disabled = false;
+      preencherDivisao.disabled = false;
     }
   }
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!form.reportValidity()) return;
-    await preencherNoPortal(horariosEscolhidos(), projetoEscolhido(), reservarFinal.checked);
+    // Dividindo o turno, a reserva vem depois da OS do 2o projeto, e nao desta.
+    await preencherNoPortal(horariosDoPreenchimento(), projetoEscolhido(), reservarFinal.checked && !divisaoAtiva());
+  });
+
+  // A segunda metade de cada turno vai em outra OS, com o 2o projeto.
+  preencherDivisao.addEventListener('click', async () => {
+    if (!form.reportValidity() || !divisaoAtiva()) return;
+    const { segunda } = metadesDosHorarios(horariosEscolhidos());
+    if (!await preencherNoPortal(segunda, projetoEscolhido(projetoDivisao), reservarFinal.checked)) return;
+    // Como a reserva, a divisao vale uma vez.
+    dividirTurno.checked = false;
+    atualizarHorario();
+    try {
+      await chrome.storage.local.set({ dividirTurno: false });
+      mensagem(`${status.textContent} A divisão do turno foi desligada.`, 'success');
+    } catch {
+      mensagem('2º projeto preenchido, mas não foi possível desligar a divisão. Desligue-a antes do próximo dia.', 'error');
+    }
   });
 
   // As horas reservadas vao em outra OS, porque cada OS tem um unico cliente.
