@@ -1,4 +1,4 @@
-# Preenchimento dos períodos — versão 2.0.0
+# Preenchimento dos períodos — versão 2.1.0
 
 ## Escopo
 
@@ -85,6 +85,16 @@ No portal real, com o usuário logado, `preencherOrdemServico` desta versão foi
 - Depois de um `submit` simulado, trocar o cliente deixou um só período.
 - Reserva: `16:00–18:00` em um período com DGB INTERNO / DEMANDAS INTERNAS e, trocando só o projeto, com HUGHES / IPASS - ONG.
 - Nenhuma requisição de gravação foi tentada e nenhuma OS foi salva. O formulário após um salvamento verdadeiro e a extensão instalada no navegador do usuário não foram testados.
+
+## Divisão do turno entre 2 projetos — versão 2.1.0
+
+`dividirTurno` (padrão `false`) e `projetoDivisao` (id do projeto) ficam em `chrome.storage.local`, são salvos ao mudar e sincronizados entre as janelas, como a reserva. `metadesDosHorarios` recebe os horários de `horariosDaJornada` e divide cada faixa no meio, arredondado para baixo no minuto (`13:00–17:59` vira `13:00–15:29` e `15:29–17:59`), devolvendo `primeira` e `segunda`.
+
+Com a opção ligada, **Preencher períodos** injeta a `primeira` metade com o projeto do turno, e o resumo mostra esses horários. **Preencher 2º projeto** injeta a `segunda` com o cliente/projeto de `projetoDivisao`, em uma OS nova, porque cada OS tem um único cliente. A divisão vale uma vez: depois de um preenchimento bem-sucedido do 2º projeto, o popup grava `dividirTurno: false` e mantém `projetoDivisao`; numa falha, a opção continua ligada.
+
+Com o projeto de horas extras, a chave fica desativada e não há divisão. Com a reserva ligada, `horariosDaJornada` já termina a tarde no começo dela; a primeira OS vai sem `reservaPendente` (a seguinte, do 2º projeto, também tem dois períodos no dia inteiro), e a OS do 2º projeto vai com `reservaPendente: true`, para a reserva seguinte ficar com um só período. `preencherOrdemServico` não mudou.
+
+Validação em 30/12/2026: quatro testes novos cobrem o cálculo das metades, a sequência primeira metade → envio → segunda metade com outro cliente no simulador, e a interface (painel sincronizado, falha mantendo a opção, desligamento após o uso, meio período, reserva combinada e horas extras). As cinco suítes somam 50 testes, todos passando. Como a função injetada no portal é a mesma da 2.0.0, já validada no portal real com dois períodos e troca de cliente, esta versão não foi injetada no portal; a extensão instalada no navegador do usuário não foi testada.
 
 ## Validação em 09/12/2026 — versão 1.8.1
 
